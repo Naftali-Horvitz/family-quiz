@@ -327,7 +327,7 @@ function parse(t){return t.replace(/\r/g,'').split(/\n\s*\n/).map(b=>{const L=b.
 let SRC=ls('kq2')||DEFAULT,QS=parse(SRC);
 
 let room=null,mode=null,connected=false;
-const CFG={url:'__SUPABASE_URL__',key:'__SUPABASE_ANON_KEY__'};
+const CFG={url:'https://knbhegzisurwylemhkfj.supabase.co',key:'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImtuYmhlZ3ppc3Vyd3lsZW1oa2ZqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY1ODAyOTYsImV4cCI6MjExMjE1NjI5Nn0.TEhkinP0kS8jHBzxUVFQlSNBKwTEAoPrzkeWj-MYGOs'};
 function makeRoom(){
   if(!window.supabase||CFG.url.startsWith('__'))return null;
   const sb=window.supabase.createClient(CFG.url,CFG.key);
