@@ -41,6 +41,7 @@ input,select,textarea{background:#0a2628;border:2px solid var(--line);border-rad
 <header class="top">
   <b>חידון קליקרים</b>
   <span class="sp"></span>
+  <button class="btn ghost" id="exitB" hidden style="min-height:40px;padding:6px 16px;font-size:15px">יציאה למסך הראשי</button>
   <button class="btn ghost" id="resetB" hidden style="min-height:40px;padding:6px 16px;font-size:15px">איפוס והתחלה מחדש</button>
   <span class="chip" id="conn"><span class="dot"></span><span id="connT">מתחבר…</span></span>
 </header>
@@ -106,6 +107,7 @@ input,select,textarea{background:#0a2628;border:2px solid var(--line);border-rad
 .plist .chip{font-size:17px;padding:6px 14px}.plist .chip.ok{background:var(--g)}
 .lb{max-width:760px;width:100%;margin:auto;display:grid;gap:8px;list-style:none;padding:0}
 .lb li{display:grid;grid-template-columns:44px minmax(0,1fr) auto auto;gap:12px;align-items:center;background:var(--bg2);border-radius:14px;padding:12px 16px;font-size:clamp(18px,2vw,24px)}
+.lb.two{max-width:1200px;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-flow:row}@media(max-width:800px){.lb.two{grid-template-columns:minmax(0,1fr)}}
 .lb .n{font-family:"Secular One";color:var(--gold);text-align:center}
 .lb .pl{color:#7ee2a8;font-size:.8em;white-space:nowrap}.lb .s{font-weight:700;white-space:nowrap}
 .ctl{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
@@ -131,6 +133,7 @@ input,select,textarea{background:#0a2628;border:2px solid var(--line);border-rad
 .key.sel{outline:5px solid #fff}.keys.locked .key:not(.sel){opacity:.25}
 .res{border-radius:24px;padding:28px 16px}.res.ok{background:var(--g)}.res.no{background:var(--r)}
 .res .big{font-size:44px}
+.meb{display:flex;justify-content:space-between;gap:8px;background:var(--bg2);border-radius:14px;padding:10px 14px;font-size:16px}.meb b{color:var(--gold);font-size:20px}
 .tmr{font-family:"Secular One";font-size:22px;color:var(--gold)}
 </style>
 <main id="play" hidden><div class="pst" id="ps"></div></main>
@@ -340,22 +343,23 @@ function makeRoom(){
     .subscribe(st=>{conn=st==='SUBSCRIBED';if(conn)send();cc.forEach(f=>f(conn))});
   return{peers:()=>list,presence(p){for(const k in p){if(p[k]===null)delete mine[k];else mine[k]=p[k]}clearTimeout(t);t=setTimeout(send,80);return Promise.resolve()},onPeers(f){pc.push(f)},onConnection(f){cc.push(f);setTimeout(()=>f(conn),0)}};
 }
-function show(id){for(const m of ['home','host','play'])$('#'+m).hidden=m!==id;mode=id;$('#resetB').hidden=id!=='host'}
-function setConn(){const el=$('#conn');el.classList.toggle('on',connected);const n=room?room.peers().filter(p=>p.presence&&p.presence.role==='p').length:0;$('#connT').textContent=!room?'אין חיבור משותף':connected?(n?`מחובר · ${n} משתתפים`:'מחובר'):'מתחבר…'}
+function show(id){for(const m of ['home','host','play'])$('#'+m).hidden=m!==id;mode=id;$('#resetB').hidden=id!=='host';$('#exitB').hidden=id==='home'}
+function setConn(){const el=$('#conn');el.classList.toggle('on',connected);const n=room?room.peers().filter(p=>p.presence&&p.presence.role==='p').length:0;const oh=room&&mode==='host'&&room.peers().some(p=>!p.isMe&&p.presence&&p.presence.role==='host'&&(+p.presence.since||0)>H.since);$('#connT').textContent=oh?'מסך מנחה אחר נפתח, והשחקנים עוברים אליו':!room?'אין חיבור משותף':connected?(n?`מחובר · ${n} משתתפים`:'מחובר'):'מתחבר…'}
 
 /* ---------- HOST ---------- */
-const H={ph:'lobby',qi:-1,k:'',t0:0,dur:+(ls('kdur')||20),sc:{},last:{},ans:{},local:[]};
+const H={ph:'lobby',qi:-1,k:'',t0:0,dur:+(ls('kdur')||20),sc:{},last:{},ans:{},local:[],since:0};
 const pname=p=>String(p.presence.name||'').slice(0,16).trim();
 function phones(){if(!room)return[];const s=new Set();for(const p of room.peers())if(p.presence&&p.presence.role==='p'&&pname(p))s.add(pname(p));return[...s]}
 function players(){return[...new Set([...phones(),...H.local])]}
 function rank(){const names=new Set([...Object.keys(H.sc),...players()]);return[...names].map(n=>[n,H.sc[n]||0]).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]))}
-function pub(){ls('kH2',JSON.stringify(H));if(!room)return;const q=QS[H.qi];const g={ph:H.ph,qi:H.qi,n:QS.length,k:H.k,dur:H.dur};if(q&&H.ph!=='lobby'){g.q=q.q.slice(0,300);g.o=q.o.map(s=>s.slice(0,120))}if(q&&H.ph!=='q'&&H.ph!=='lobby')g.c=q.c;g.sc=rank().slice(0,40).map(([n,s])=>[n,s,H.last[n]||0]);room.presence({role:'host',g}).catch(()=>{})}
+function pub(){ls('kH2',JSON.stringify(H));if(!room)return;const q=QS[H.qi];const g={ph:H.ph,qi:H.qi,n:QS.length,k:H.k,dur:H.dur};if(q&&H.ph!=='lobby'){g.q=q.q.slice(0,300);g.o=q.o.map(s=>s.slice(0,120))}if(q&&H.ph!=='q'&&H.ph!=='lobby')g.c=q.c;g.sc=rank().slice(0,40).map(([n,s])=>[n,s,H.last[n]||0]);room.presence({role:'host',since:H.since,g}).catch(()=>{})}
 function ask(i){H.qi=i;H.ph='q';H.t0=Date.now();H.k=String(H.t0);H.ans={};H.last={};pub();hr()}
 function reveal(){if(H.ph!=='q')return;const q=QS[H.qi];H.ph='r';for(const[n,a]of Object.entries(H.ans)){const p=a.c===q.c?500+Math.round(500*Math.max(0,1-a.ms/(H.dur*1000))):0;H.last[n]=p;H.sc[n]=(H.sc[n]||0)+p}for(const n of players())if(!(n in H.sc))H.sc[n]=0;pub();hr()}
-function next(){if(H.ph==='lobby'){if(!QS.length)return;H.sc={};ask(0)}else if(H.ph==='q')reveal();else if(H.ph==='r'){H.ph='b';pub();hr()}else if(H.ph==='b'){H.qi+1<QS.length?ask(H.qi+1):(H.ph='e',pub(),hr())}else if(H.ph==='e'){H.ph='lobby';H.qi=-1;H.sc={};H.last={};pub();hr()}}
+const boardDue=()=>(H.qi+1)%4===0||H.qi+1>=QS.length;
+function next(){if(H.ph==='lobby'){if(!QS.length)return;H.sc={};ask(0)}else if(H.ph==='q')reveal();else if(H.ph==='r'){if(boardDue()){H.ph='b';pub();hr()}else ask(H.qi+1)}else if(H.ph==='b'){H.qi+1<QS.length?ask(H.qi+1):(H.ph='e',pub(),hr())}else if(H.ph==='e'){H.ph='lobby';H.qi=-1;H.sc={};H.last={};pub();hr()}}
 function collect(){if(H.ph!=='q'||!room)return;const q=QS[H.qi];let ch=false;for(const p of room.peers()){const pr=p.presence;if(!pr||pr.role!=='p'||!pr.a||pr.a.k!==H.k)continue;const n=pname(p),c=pr.a.c;if(n&&!(n in H.ans)&&Number.isInteger(c)&&c>=0&&c<q.o.length){H.ans[n]={c,ms:Date.now()-H.t0};ch=true}}if(ch)hr()}
 const LBL={q:'לחשוף תשובה',r:'טבלת ניקוד',b:'לשאלה הבאה',e:'משחק חדש'};
-function lbHtml(rows,showLast){return `<ol class="lb">${rows.map(([n,s],i)=>`<li><span class="n">${i+1}</span><span>${esc(n)}</span>${showLast&&H.last[n]?`<span class="pl">+${H.last[n]}</span>`:'<span></span>'}<span class="s">${s}</span></li>`).join('')}</ol>`}
+function lbHtml(rows,showLast){return `<ol class="lb ${rows.length>8?'two':''}">${rows.map(([n,s],i)=>`<li><span class="n">${i+1}</span><span>${esc(n)}</span>${showLast&&H.last[n]?`<span class="pl" dir="ltr">+${H.last[n]}</span>`:'<span></span>'}<span class="s">${s}</span></li>`).join('')}</ol>`}
 function hr(){
   const el=$('#hs');const q=QS[H.qi];const pl=players();
   if(H.ph==='lobby'){
@@ -368,6 +372,7 @@ function hr(){
     <div class="plist" style="justify-content:flex-start;margin-top:10px">${H.local.map((n,i)=>`<button class="chip" data-rm="${i}" style="border:0;cursor:pointer" aria-label="הסרה">${esc(n)} ✕</button>`).join('')}</div></div>
     <div class="ctl"><label class="chip" style="gap:10px">זמן לשאלה <select id="durS" style="width:auto;min-height:40px">${[10,15,20,30,45,60].map(d=>`<option ${d===H.dur?'selected':''} value="${d}">${d} שניות</option>`).join('')}</select></label>
     <button class="btn" id="go" ${QS.length?'':'disabled'}>מתחילים (${QS.length} שאלות)</button></div>
+    <p class="small mute" style="text-align:center;margin:0">איך סופרים נקודות: תשובה נכונה מהטלפון שווה בין 500 ל-1000 נקודות. מי שעונה מהר יותר מקבל יותר. מי שמשחק מול המסך ועונה נכון מקבל 1000. תשובה שגויה שווה 0.</p>
     <details class="edit"><summary>עריכת השאלות</summary>
     <p class="small mute">שורה ראשונה: השאלה. אחריה עד 4 תשובות, כל אחת בשורה. סמנו את התשובה הנכונה בכוכבית (*) בתחילת השורה. שורה ריקה בין שאלה לשאלה.</p>
     <textarea id="qt" dir="rtl"></textarea><div class="row"><button class="btn" id="saveQ">שמירה</button><button class="btn ghost" id="resetQ">חזרה לשאלות לדוגמה</button><span id="qmsg" class="mute small" style="align-self:center"></span></div></details>
@@ -392,8 +397,8 @@ function hr(){
     ${rv?'':'<div class="bar"><i id="tb"></i></div>'}
     <h1 class="hq">${esc(q.q)}</h1>
     <div class="opts">${q.o.map((o,i)=>`<div class="opt c${i} ${rv?(i===q.c?'win':'dim'):''}" ${!rv&&!room?`role="button" tabindex="0"`:''}>${SH[i]}<span>${esc(o)}</span>${rv?`<span class="cnt">${cnt[i]}</span>`:''}</div>`).join('')}</div>
-    ${rv?`<div class="plist">${Object.entries(H.ans).filter(([,a])=>a.c===q.c).sort((a,b)=>a[1].ms-b[1].ms).map(([n])=>`<span class="chip ok">${esc(n)} +${H.last[n]}</span>`).join('')||'<span class="mute">אף אחד מהטלפונים לא צדק</span>'}</div>${H.local.length?`<div class="plist"><span class="mute" style="align-self:center">מי צדק מול המסך? (לחיצה מסמנת)</span>${H.local.map((n,i)=>`<button class="chip ${H.last[n]?'ok':''}" data-tg="${i}" style="border:0;cursor:pointer;min-height:44px">${esc(n)}${H.last[n]?' +'+H.last[n]:''}</button>`).join('')}</div>`:''}`:`<div class="plist">${pl.map(n=>`<span class="chip ${n in H.ans?'ok':''}">${esc(n)}</span>`).join('')}</div>`}
-    <div class="ctl"><button class="btn" id="nx">${LBL[H.ph]}</button></div>`;
+    ${rv?`<p class="mute" style="text-align:center;margin:0">הנקודות בשאלה הזאת${boardDue()?'':' · טבלת הניקוד המלאה תוצג אחרי כל 4 שאלות'}</p><div class="plist">${phones().map(n=>[n,H.last[n]||0]).sort((x,y)=>y[1]-x[1]).map(([n,p])=>`<span class="chip ${p?'ok':''}">${esc(n)} · <span dir="ltr">${p?'+'+p:'0'}</span>${p||n in H.ans?'':' (לא ענה)'}</span>`).join('')}</div>${H.local.length?`<div class="plist"><span class="mute" style="align-self:center">מי צדק מול המסך? (לחיצה מסמנת)</span>${H.local.map((n,i)=>`<button class="chip ${H.last[n]?'ok':''}" data-tg="${i}" style="border:0;cursor:pointer;min-height:44px">${esc(n)}${H.last[n]?' <span dir="ltr">+'+H.last[n]+'</span>':''}</button>`).join('')}</div>`:''}`:`<div class="plist">${pl.map(n=>`<span class="chip ${n in H.ans?'ok':''}">${esc(n)}</span>`).join('')}</div>`}
+    <div class="ctl"><button class="btn" id="nx">${rv?(boardDue()?'טבלת ניקוד של כולם':'לשאלה הבאה'):LBL[H.ph]}</button></div>`;
     tick();
   }
   $('#nx').onclick=next;
@@ -405,7 +410,7 @@ document.addEventListener('keydown',e=>{if(mode==='host'&&(e.key===' '||e.key===
 
 /* ---------- PLAYER ---------- */
 const P={name:ls('kname')||'',k:null,pick:null,t:0,sig:''};
-function hostPeer(){if(!room)return null;return room.peers().filter(p=>p.presence&&p.presence.role==='host'&&p.presence.g).sort((a,b)=>b.updatedAt-a.updatedAt)[0]||null}
+function hostPeer(){if(!room)return null;return room.peers().filter(p=>p.presence&&p.presence.role==='host'&&p.presence.g).sort((a,b)=>((+b.presence.since||0)-(+a.presence.since||0))||(b.updatedAt-a.updatedAt))[0]||null}
 function pick(c){if(P.pick!==null)return;P.pick=c;room&&room.presence({role:'p',name:P.name,a:{k:P.k,c}}).catch(()=>{});P.sig='';pr()}
 function pr(){
   if(mode!=='play')return;const el=$('#ps');
@@ -414,6 +419,7 @@ function pr(){
   if(g&&g.ph==='q'&&g.k!==P.k){P.k=g.k;P.pick=null;P.t=Date.now()}
   const sig=JSON.stringify([g,P.pick]);if(sig===P.sig)return;P.sig=sig;
   const me=g&&Array.isArray(g.sc)?g.sc.findIndex(r=>r[0]===P.name):-1;const mr=me>=0?g.sc[me]:null;
+  const bar=mr?`<div class="meb"><span>${esc(P.name)}</span><span>סה"כ <b>${mr[1]}</b> נק'</span></div>`:'';
   const hi=`<p class="mute">שלום ${esc(P.name)} · <button class="btn ghost" id="chg" style="min-height:36px;padding:4px 12px;font-size:14px">החלפת שם</button></p>`;
   if(!g){el.innerHTML=`<h2>אתם בפנים!</h2><p class="mute">מחכים שהמנחה יפתח את המסך שלו…</p>${hi}`}
   else if(g.ph==='lobby'){el.innerHTML=`<h2>אתם בפנים!</h2><p class="mute">כשהמנחה יתחיל, הכפתורים יופיעו כאן.</p>${hi}`}
@@ -423,22 +429,24 @@ function pr(){
     <p class="mute">${P.pick!==null?'התשובה ננעלה! מחכים לשאר…':'לחצו על התשובה'}</p>`;
     el.querySelectorAll('.key').forEach(b=>b.onclick=()=>pick(+b.dataset.c));ptick()}
   else if(g.ph==='r'){const mine=P.k===g.k?P.pick:null;const ok=mine!==null&&mine===g.c;const o=Array.isArray(g.o)?g.o:[];
-    el.innerHTML=`<div class="res ${ok?'ok':'no'}"><div class="big">${mine===null?'לא הספקתם':ok?'נכון!':'לא הפעם'}</div><p style="font-size:22px;margin:8px 0 0">${ok&&mr?'+'+mr[2]+' נקודות':''}</p></div><p>התשובה הנכונה: <b>${esc(o[g.c])}</b></p>${mr?`<p class="mute">סה"כ ${mr[1]} נקודות · מקום ${me+1}</p>`:''}`}
+    el.innerHTML=`<div class="res ${ok?'ok':'no'}"><div class="big">${mine===null?'לא הספקתם':ok?'נכון!':'לא הפעם'}</div><p style="font-size:22px;margin:8px 0 0">${ok&&mr?'<span dir="ltr">+'+mr[2]+'</span> נקודות':''}</p></div><p>התשובה הנכונה: <b>${esc(o[g.c])}</b></p>`}
   else if(g.ph==='b'){el.innerHTML=`<h2>${mr?'אתם במקום '+(me+1):'טבלת הניקוד'}</h2>${mr?`<p class="big" style="font-size:40px;color:var(--gold)">${mr[1]}</p><p class="mute">נקודות</p>`:''}<p class="mute">הסתכלו על המסך הגדול</p>`}
   else if(g.ph==='e'){el.innerHTML=`<h2>${me===0?'ניצחתם! 🏆':mr?'סיימתם במקום '+(me+1):'המשחק נגמר'}</h2>${mr?`<p class="big" style="font-size:40px;color:var(--gold)">${mr[1]}</p>`:''}<p class="mute">תודה ששיחקתם!</p>`}
+  if(bar&&g.ph!=='e'&&g.ph!=='lobby')el.insertAdjacentHTML('afterbegin',bar);
   const c=$('#chg');if(c)c.onclick=()=>{show('home');$('#nameI').value=P.name;$('#nameI').focus()};
 }
 function ptick(){const t=$('#ptl');if(!t)return;const h=hostPeer();const d=h?+h.presence.g.dur||20:20;t.textContent=Math.max(0,Math.ceil(d-(Date.now()-P.t)/1000))}
 setInterval(ptick,500);
 
 /* ---------- wiring ---------- */
+$('#exitB').onclick=()=>{ls('krole','');room&&room.presence({role:null,g:null,since:null,a:null,name:null}).catch(()=>{});show('home')};
 let rsT=null;
 $('#resetB').onclick=()=>{const b=$('#resetB');if(!rsT){b.textContent='לחץ שוב לאישור האיפוס';b.style.borderColor='var(--r)';rsT=setTimeout(()=>{rsT=null;b.textContent='איפוס והתחלה מחדש';b.style.borderColor=''},3500);return}
   clearTimeout(rsT);rsT=null;b.textContent='איפוס והתחלה מחדש';b.style.borderColor='';
   Object.assign(H,{ph:'lobby',qi:-1,k:'',t0:0,sc:{},last:{},ans:{}});pub();hr()};
 $('#nameI').value=P.name;
 $('#joinF').onsubmit=e=>{e.preventDefault();const n=$('#nameI').value.trim().slice(0,16);if(!n)return;P.name=n;ls('kname',n);ls('krole','p');room&&room.presence({role:'p',name:n,a:null}).catch(()=>{});P.sig='';show('play');pr()};
-$('#hostB').onclick=()=>{ls('krole','h');room&&room.presence({role:'host',name:null,a:null}).catch(()=>{});show('host');hr();pub()};
+$('#hostB').onclick=()=>{ls('krole','h');H.since=Date.now();room&&room.presence({role:'host',name:null,a:null}).catch(()=>{});show('host');hr();pub()};
 show('home');setConn();
 if(ls('krole')==='h'){try{const o=JSON.parse(ls('kH2')||'null');if(o&&o.ph)Object.assign(H,o)}catch(e){}show('host');hr()}
 (async()=>{
