@@ -338,13 +338,21 @@ function makeRoom(){
   if(!window.supabase||CFG.url.startsWith('__'))return null;
   const sb=window.supabase.createClient(CFG.url,CFG.key);
   const me=Math.random().toString(36).slice(2,12);
-  const ch=sb.channel('family-quiz',{config:{presence:{key:me}}});
-  let mine={},list=[],conn=false,t=null;const upd={},last={},pc=[],cc=[];
-  const send=()=>{if(conn)ch.track({s:mine}).catch(()=>{})};
-  ch.on('presence',{event:'sync'},()=>{const st=ch.presenceState(),now=Date.now(),out=[];for(const k in st){const a=st[k],m=a[a.length-1]||{},p=m.s||{},j=JSON.stringify(p);if(last[k]!==j){last[k]=j;upd[k]=now}out.push({peer:k,presence:p,updatedAt:upd[k]||now,isMe:k===me})}list=out;pc.forEach(f=>f())})
-    .subscribe(st=>{conn=st==='SUBSCRIBED';if(conn)send();cc.forEach(f=>f(conn))});
-  return{peers:()=>list,presence(p){for(const k in p){if(p[k]===null)delete mine[k];else mine[k]=p[k]}clearTimeout(t);t=setTimeout(send,80);return Promise.resolve()},onPeers(f){pc.push(f)},onConnection(f){cc.push(f);setTimeout(()=>f(conn),0)}};
+  let mine={},conn=false,t=null,up=null;const peers=new Map(),pc=[],cc=[];
+  const emitP=()=>pc.forEach(f=>{try{f()}catch(e){}});
+  function hear(k,s){if(!k||k===me||!s||typeof s!=='object')return false;const o=peers.get(k),j=JSON.stringify(s),now=Date.now();if(!o||o.j!==j){peers.set(k,{peer:k,presence:s,j,updatedAt:now,seen:now,isMe:false});emitP()}else o.seen=now;return !o}
+  /* host -> everyone: one shared channel; players -> host: REST broadcast that only the host listens to */
+  const st=sb.channel('fq-state',{config:{broadcast:{self:false}}});
+  st.on('broadcast',{event:'h'},m=>{const p=m.payload||{};if(hear(p.k,p.s)&&mine.role==='p')sendUp()})
+    .subscribe(x=>{conn=x==='SUBSCRIBED';cc.forEach(f=>f(conn));if(conn)flush()});
+  function ensureUp(){if(up)return;up=sb.channel('fq-up',{config:{broadcast:{self:false}}});up.on('broadcast',{event:'p'},m=>{const p=m.payload||{};hear(p.k,p.s)}).subscribe()}
+  function sendUp(){fetch(CFG.url+'/realtime/v1/api/broadcast',{method:'POST',headers:{'Content-Type':'application/json',apikey:CFG.key,Authorization:'Bearer '+CFG.key},body:JSON.stringify({messages:[{topic:'fq-up',event:'p',payload:{k:me,s:mine}}]})}).catch(()=>{})}
+  function sendState(){if(conn)st.send({type:'broadcast',event:'h',payload:{k:me,s:mine}}).catch(()=>{})}
+  function flush(){if(mine.role==='host'){ensureUp();sendState()}else if(mine.role==='p')sendUp()}
+  setInterval(()=>{flush();const now=Date.now();let ch=false;for(const[k,o]of peers)if(now-o.seen>20000){peers.delete(k);ch=true}if(ch)emitP()},5000);
+  return{peers:()=>[{peer:me,presence:mine,updatedAt:0,isMe:true},...peers.values()],presence(p){for(const k in p){if(p[k]===null)delete mine[k];else mine[k]=p[k]}clearTimeout(t);t=setTimeout(flush,60);emitP();return Promise.resolve()},onPeers(f){pc.push(f)},onConnection(f){cc.push(f);setTimeout(()=>f(conn),0)}};
 }
+
 function show(id){for(const m of ['home','host','play'])$('#'+m).hidden=m!==id;mode=id;$('#resetB').hidden=id!=='host';$('#exitB').hidden=id==='home'}
 function setConn(){const el=$('#conn');el.classList.toggle('on',connected);const n=room?room.peers().filter(p=>p.presence&&p.presence.role==='p').length:0;const oh=room&&mode==='host'&&room.peers().some(p=>!p.isMe&&p.presence&&p.presence.role==='host'&&(+p.presence.since||0)>H.since);$('#connT').textContent=oh?'מסך מנחה אחר נפתח, והשחקנים עוברים אליו':!room?'אין חיבור משותף':connected?(n?`מחובר · ${n} משתתפים`:'מחובר'):'מתחבר…'}
 
