@@ -16,6 +16,7 @@
    LAYOUT: one stage per screen; host screen for the TV, player screen is just the clicker */
 :root{color-scheme:dark;--bg:#0c3134;--bg2:#12464a;--ink:#f4f1e8;--mute:#a9c3c1;--line:#2a6266;--r:#e0412f;--b:#2d6ae3;--y:#f2b705;--g:#1f9d55;--gold:#ffd24a}
 *{box-sizing:border-box;min-width:0}
+html{overflow-x:clip}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
 h1,h2,.big{font-family:"Secular One",Rubik,sans-serif;font-weight:400;line-height:1.08;text-wrap:balance;margin:0}
 button,input,select,textarea{font:inherit;color:inherit}
@@ -93,6 +94,7 @@ input,select,textarea{background:#0a2628;border:2px solid var(--line);border-rad
 <style>
 #host{padding:clamp(16px,3vw,40px) max(4vw,16px);max-width:1400px;margin:auto}
 .stage{display:grid;gap:20px}
+.cd{width:fit-content;margin-inline:auto;font-family:'Secular One',sans-serif;font-size:clamp(72px,11vw,140px);line-height:1;text-align:center;color:var(--gold)}.cd.low{color:#ff6b57}.cd.pop{animation:pop .35s ease-out}@keyframes pop{from{transform:scale(1.25)}to{transform:scale(1)}}
 .hq{font-size:clamp(28px,4.4vw,58px);text-align:center;padding:10px 0}
 .meta{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;align-items:center}
 .bar{height:14px;border-radius:9px;background:#0a2628;overflow:hidden}.bar i{display:block;height:100%;background:var(--gold);width:100%;transition:width .25s linear}
@@ -134,7 +136,7 @@ input,select,textarea{background:#0a2628;border:2px solid var(--line);border-rad
 .res{border-radius:24px;padding:28px 16px}.res.ok{background:var(--g)}.res.no{background:var(--r)}
 .res .big{font-size:44px}
 .meb{display:flex;justify-content:space-between;gap:8px;background:var(--bg2);border-radius:14px;padding:10px 14px;font-size:16px}.meb b{color:var(--gold);font-size:20px}
-.tmr{font-family:"Secular One";font-size:22px;color:var(--gold)}
+.tmr{font-family:"Secular One";font-size:40px;line-height:1;color:var(--gold)}
 </style>
 <main id="play" hidden><div class="pst" id="ps"></div></main>
 
@@ -347,7 +349,7 @@ function show(id){for(const m of ['home','host','play'])$('#'+m).hidden=m!==id;m
 function setConn(){const el=$('#conn');el.classList.toggle('on',connected);const n=room?room.peers().filter(p=>p.presence&&p.presence.role==='p').length:0;const oh=room&&mode==='host'&&room.peers().some(p=>!p.isMe&&p.presence&&p.presence.role==='host'&&(+p.presence.since||0)>H.since);$('#connT').textContent=oh?'מסך מנחה אחר נפתח, והשחקנים עוברים אליו':!room?'אין חיבור משותף':connected?(n?`מחובר · ${n} משתתפים`:'מחובר'):'מתחבר…'}
 
 /* ---------- HOST ---------- */
-const H={ph:'lobby',qi:-1,k:'',t0:0,dur:+(ls('kdur')||20),sc:{},last:{},ans:{},local:[],since:0};
+const H={ph:'lobby',qi:-1,k:'',t0:0,dur:+(ls('kdur10')||10),sc:{},last:{},ans:{},local:[],since:0};
 const pname=p=>String(p.presence.name||'').slice(0,16).trim();
 function phones(){if(!room)return[];const s=new Set();for(const p of room.peers())if(p.presence&&p.presence.role==='p'&&pname(p))s.add(pname(p));return[...s]}
 function players(){return[...new Set([...phones(),...H.local])]}
@@ -379,7 +381,7 @@ function hr(){
     `;
     $('#qt').value=SRC;
     $('#jurl').textContent=location.origin+location.pathname;try{new QRCode($('#qr'),{text:location.origin+location.pathname,width:180,height:180})}catch(e){}
-    $('#durS').onchange=e=>{H.dur=+e.target.value;ls('kdur',String(H.dur))};
+    $('#durS').onchange=e=>{H.dur=+e.target.value;ls('kdur10',String(H.dur))};
     $('#go').onclick=next;
     $('#locF').onsubmit=e=>{e.preventDefault();const n=$('#locI').value.trim().slice(0,16);if(n&&!H.local.includes(n)){H.local.push(n);pub()}hr();$('#locI').focus()};
     el.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{H.local.splice(+b.dataset.rm,1);pub();hr()});
@@ -393,8 +395,8 @@ function hr(){
     el.innerHTML=`<div class="meta"><span class="chip">אחרי שאלה ${H.qi+1} מתוך ${QS.length}</span></div><h1 class="hq">טבלת הניקוד</h1>${lbHtml(rank(),true)}<div class="ctl"><button class="btn" id="nx">${H.qi+1<QS.length?LBL.b:'לתוצאות הסופיות'}</button></div>`;
   }else{
     const cnt=[0,0,0,0];for(const a of Object.values(H.ans))cnt[a.c]++;const rv=H.ph==='r';
-    el.innerHTML=`<div class="meta"><span class="chip">שאלה ${H.qi+1} מתוך ${QS.length}</span><span class="chip" id="ansC">ענו ${Object.keys(H.ans).length} מתוך ${pl.length}</span>${rv?'':'<span class="chip tmr" id="tl"></span>'}</div>
-    ${rv?'':'<div class="bar"><i id="tb"></i></div>'}
+    el.innerHTML=`<div class="meta"><span class="chip">שאלה ${H.qi+1} מתוך ${QS.length}</span><span class="chip" id="ansC">ענו ${Object.keys(H.ans).length} מתוך ${pl.length}</span></div>
+    ${rv?'':'<div class="cd" id="cd"></div>'}
     <h1 class="hq">${esc(q.q)}</h1>
     <div class="opts">${q.o.map((o,i)=>`<div class="opt c${i} ${rv?(i===q.c?'win':'dim'):''}" ${!rv&&!room?`role="button" tabindex="0"`:''}>${SH[i]}<span>${esc(o)}</span>${rv?`<span class="cnt">${cnt[i]}</span>`:''}</div>`).join('')}</div>
     ${rv?`<p class="mute" style="text-align:center;margin:0">הנקודות בשאלה הזאת${boardDue()?'':' · טבלת הניקוד המלאה תוצג אחרי כל 4 שאלות'}</p><div class="plist">${phones().map(n=>[n,H.last[n]||0]).sort((x,y)=>y[1]-x[1]).map(([n,p])=>`<span class="chip ${p?'ok':''}">${esc(n)} · <span dir="ltr">${p?'+'+p:'0'}</span>${p||n in H.ans?'':' (לא ענה)'}</span>`).join('')}</div>${H.local.length?`<div class="plist"><span class="mute" style="align-self:center">מי צדק מול המסך? (לחיצה מסמנת)</span>${H.local.map((n,i)=>`<button class="chip ${H.last[n]?'ok':''}" data-tg="${i}" style="border:0;cursor:pointer;min-height:44px">${esc(n)}${H.last[n]?' <span dir="ltr">+'+H.last[n]+'</span>':''}</button>`).join('')}</div>`:''}`:`<div class="plist">${pl.map(n=>`<span class="chip ${n in H.ans?'ok':''}">${esc(n)}</span>`).join('')}</div>`}
@@ -404,7 +406,7 @@ function hr(){
   $('#nx').onclick=next;
   el.querySelectorAll('[data-tg]').forEach(b=>b.onclick=()=>{const n=H.local[+b.dataset.tg];if(H.ph!=='r'||!n)return;if(H.last[n]){H.sc[n]=(H.sc[n]||0)-H.last[n];H.last[n]=0}else{H.last[n]=1000;H.sc[n]=(H.sc[n]||0)+1000}pub();hr()});
 }
-function tick(){if(mode!=='host'||H.ph!=='q')return;const left=H.dur-(Date.now()-H.t0)/1000;const tb=$('#tb'),tl=$('#tl');if(tb)tb.style.width=Math.max(0,left/H.dur*100)+'%';if(tl)tl.textContent=Math.max(0,Math.ceil(left))+' שנ\'';const pl=phones();if(left<=0||(!H.local.length&&pl.length&&pl.every(n=>n in H.ans)))reveal()}
+function tick(){if(mode!=='host'||H.ph!=='q')return;const left=H.dur-(Date.now()-H.t0)/1000;const cd=$('#cd');if(cd){const v=Math.max(0,Math.ceil(left));if(cd.textContent!==String(v)){cd.textContent=v;cd.classList.toggle('low',v<=3);cd.classList.remove('pop');void cd.offsetWidth;cd.classList.add('pop')}}const pl=phones();if(left<=0||(!H.local.length&&pl.length&&pl.every(n=>n in H.ans)))reveal()}
 setInterval(tick,250);
 document.addEventListener('keydown',e=>{if(mode==='host'&&(e.key===' '||e.key==='Enter')&&!/INPUT|TEXTAREA|SELECT|BUTTON/.test(e.target.tagName)){e.preventDefault();next()}});
 
