@@ -122,6 +122,14 @@ input,select,textarea{background:#0a2628;border:2px solid var(--line);border-rad
 .pod b{display:block;font-size:clamp(18px,2.4vw,28px);overflow-wrap:anywhere}
 @media(max-width:600px){.opts{grid-template-columns:minmax(0,1fr)}.opt{min-height:70px}}
 </style>
+<style>
+#ov{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:rgba(8,36,38,.55);pointer-events:none}
+#ov span{font-family:"Secular One",sans-serif;font-size:min(62vh,52vw);line-height:1;text-shadow:0 12px 50px #000a}
+#ov span.go{animation:big .9s cubic-bezier(.2,.9,.3,1.2)}@keyframes big{from{transform:scale(2.2);opacity:0}to{transform:scale(1);opacity:1}}
+.ovon .cd{visibility:hidden}
+#cf{position:fixed;inset:0;width:100vw;height:100vh;z-index:60;pointer-events:none}
+</style>
+<div id="ov" hidden><span></span></div><canvas id="cf" hidden></canvas>
 <main id="host" hidden><div class="stage" id="hs"></div></main>
 
 <style>
@@ -338,19 +346,19 @@ function makeRoom(){
   if(!window.supabase||CFG.url.startsWith('__'))return null;
   const sb=window.supabase.createClient(CFG.url,CFG.key);
   const me=Math.random().toString(36).slice(2,12);
-  let mine={},conn=false,t=null,up=null;const peers=new Map(),pc=[],cc=[];
+  let mine={},conn=false,t=null,up=null,off=0,smp=[];const peers=new Map(),pc=[],cc=[];
   const emitP=()=>pc.forEach(f=>{try{f()}catch(e){}});
   function hear(k,s){if(!k||k===me||!s||typeof s!=='object')return false;const o=peers.get(k),j=JSON.stringify(s),now=Date.now();if(!o||o.j!==j){peers.set(k,{peer:k,presence:s,j,updatedAt:now,seen:now,isMe:false});emitP()}else o.seen=now;return !o}
   /* host -> everyone: one shared channel; players -> host: REST broadcast that only the host listens to */
   const st=sb.channel('fq-state',{config:{broadcast:{self:false}}});
-  st.on('broadcast',{event:'h'},m=>{const p=m.payload||{};if(hear(p.k,p.s)&&mine.role==='p')sendUp()})
+  st.on('broadcast',{event:'h'},m=>{const p=m.payload||{};if(typeof p.n==='number'){const now=Date.now();smp.push([now,p.n-now]);smp=smp.filter(x=>now-x[0]<60000);off=Math.max(...smp.map(x=>x[1]))}if(hear(p.k,p.s)&&mine.role==='p')sendUp()})
     .subscribe(x=>{conn=x==='SUBSCRIBED';cc.forEach(f=>f(conn));if(conn)flush()});
   function ensureUp(){if(up)return;up=sb.channel('fq-up',{config:{broadcast:{self:false}}});up.on('broadcast',{event:'p'},m=>{const p=m.payload||{};hear(p.k,p.s)}).subscribe()}
   function sendUp(){fetch(CFG.url+'/realtime/v1/api/broadcast',{method:'POST',headers:{'Content-Type':'application/json',apikey:CFG.key,Authorization:'Bearer '+CFG.key},body:JSON.stringify({messages:[{topic:'fq-up',event:'p',payload:{k:me,s:mine}}]})}).catch(()=>{})}
-  function sendState(){if(conn)st.send({type:'broadcast',event:'h',payload:{k:me,s:mine}}).catch(()=>{})}
+  function sendState(){if(conn)st.send({type:'broadcast',event:'h',payload:{k:me,s:mine,n:Date.now()}}).catch(()=>{})}
   function flush(){if(mine.role==='host'){ensureUp();sendState()}else if(mine.role==='p')sendUp()}
   setInterval(()=>{flush();const now=Date.now();let ch=false;for(const[k,o]of peers)if(now-o.seen>20000){peers.delete(k);ch=true}if(ch)emitP()},5000);
-  return{peers:()=>[{peer:me,presence:mine,updatedAt:0,isMe:true},...peers.values()],presence(p){for(const k in p){if(p[k]===null)delete mine[k];else mine[k]=p[k]}clearTimeout(t);t=setTimeout(flush,60);emitP();return Promise.resolve()},onPeers(f){pc.push(f)},onConnection(f){cc.push(f);setTimeout(()=>f(conn),0)}};
+  return{offset:()=>Math.abs(off)<4000?0:off,peers:()=>[{peer:me,presence:mine,updatedAt:0,isMe:true},...peers.values()],presence(p){for(const k in p){if(p[k]===null)delete mine[k];else mine[k]=p[k]}clearTimeout(t);t=setTimeout(flush,60);emitP();return Promise.resolve()},onPeers(f){pc.push(f)},onConnection(f){cc.push(f);setTimeout(()=>f(conn),0)}};
 }
 
 function show(id){for(const m of ['home','host','play'])$('#'+m).hidden=m!==id;mode=id;$('#resetB').hidden=id!=='host';$('#exitB').hidden=id==='home'}
@@ -362,9 +370,9 @@ const pname=p=>String(p.presence.name||'').slice(0,16).trim();
 function phones(){if(!room)return[];const s=new Set();for(const p of room.peers())if(p.presence&&p.presence.role==='p'&&pname(p))s.add(pname(p));return[...s]}
 function players(){return[...new Set([...phones(),...H.local])]}
 function rank(){const names=new Set([...Object.keys(H.sc),...players()]);return[...names].map(n=>[n,H.sc[n]||0]).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]))}
-function pub(){ls('kH2',JSON.stringify(H));if(!room)return;const q=QS[H.qi];const g={ph:H.ph,qi:H.qi,n:QS.length,k:H.k,dur:H.dur};if(q&&H.ph!=='lobby'){g.q=q.q.slice(0,300);g.o=q.o.map(s=>s.slice(0,120))}if(q&&H.ph!=='q'&&H.ph!=='lobby')g.c=q.c;g.sc=rank().slice(0,40).map(([n,s])=>[n,s,H.last[n]||0]);room.presence({role:'host',since:H.since,g}).catch(()=>{})}
+function pub(){ls('kH2',JSON.stringify(H));if(!room)return;const q=QS[H.qi];const g={ph:H.ph,qi:H.qi,n:QS.length,k:H.k,dur:H.dur,end:H.t0+H.dur*1000};if(q&&H.ph!=='lobby'){g.q=q.q.slice(0,300);g.o=q.o.map(s=>s.slice(0,120))}if(q&&H.ph!=='q'&&H.ph!=='lobby')g.c=q.c;g.sc=rank().slice(0,40).map(([n,s])=>[n,s,H.last[n]||0]);room.presence({role:'host',since:H.since,g}).catch(()=>{})}
 function ask(i){H.qi=i;H.ph='q';H.t0=Date.now();H.k=String(H.t0);H.ans={};H.last={};pub();hr()}
-function reveal(){if(H.ph!=='q')return;const q=QS[H.qi];H.ph='r';for(const[n,a]of Object.entries(H.ans)){const p=a.c===q.c?500+Math.round(500*Math.max(0,1-a.ms/(H.dur*1000))):0;H.last[n]=p;H.sc[n]=(H.sc[n]||0)+p}for(const n of players())if(!(n in H.sc))H.sc[n]=0;pub();hr()}
+function reveal(){if(H.ph!=='q')return;ov(0);boom();const q=QS[H.qi];H.ph='r';for(const[n,a]of Object.entries(H.ans)){const p=a.c===q.c?500+Math.round(500*Math.max(0,1-a.ms/(H.dur*1000))):0;H.last[n]=p;H.sc[n]=(H.sc[n]||0)+p}for(const n of players())if(!(n in H.sc))H.sc[n]=0;pub();hr()}
 const boardDue=()=>(H.qi+1)%4===0||H.qi+1>=QS.length;
 function next(){if(H.ph==='lobby'){if(!QS.length)return;H.sc={};ask(0)}else if(H.ph==='q')reveal();else if(H.ph==='r'){if(boardDue()){H.ph='b';pub();hr()}else ask(H.qi+1)}else if(H.ph==='b'){H.qi+1<QS.length?ask(H.qi+1):(H.ph='e',pub(),hr())}else if(H.ph==='e'){H.ph='lobby';H.qi=-1;H.sc={};H.last={};pub();hr()}}
 function collect(){if(H.ph!=='q'||!room)return;const q=QS[H.qi];let ch=false;for(const p of room.peers()){const pr=p.presence;if(!pr||pr.role!=='p'||!pr.a||pr.a.k!==H.k)continue;const n=pname(p),c=pr.a.c;if(n&&!(n in H.ans)&&Number.isInteger(c)&&c>=0&&c<q.o.length){H.ans[n]={c,ms:Date.now()-H.t0};ch=true}}if(ch)hr()}
@@ -414,8 +422,14 @@ function hr(){
   $('#nx').onclick=next;
   el.querySelectorAll('[data-tg]').forEach(b=>b.onclick=()=>{const n=H.local[+b.dataset.tg];if(H.ph!=='r'||!n)return;if(H.last[n]){H.sc[n]=(H.sc[n]||0)-H.last[n];H.last[n]=0}else{H.last[n]=1000;H.sc[n]=(H.sc[n]||0)+1000}pub();hr()});
 }
-function tick(){if(mode!=='host'||H.ph!=='q')return;const left=H.dur-(Date.now()-H.t0)/1000;const cd=$('#cd');if(cd){const v=Math.max(0,Math.ceil(left));if(cd.textContent!==String(v)){cd.textContent=v;cd.classList.toggle('low',v<=3);cd.classList.remove('pop');void cd.offsetWidth;cd.classList.add('pop')}}const pl=phones();if(left<=0||(!H.local.length&&pl.length&&pl.every(n=>n in H.ans)))reveal()}
-setInterval(tick,250);
+function tick(){if(mode!=='host'||H.ph!=='q'){ov(0);return}const left=H.dur-(Date.now()-H.t0)/1000;const cd=$('#cd');if(cd){const v=Math.max(0,Math.ceil(left));if(cd.textContent!==String(v)){cd.textContent=v;cd.classList.toggle('low',v<=3);cd.classList.remove('pop');void cd.offsetWidth;cd.classList.add('pop')}}const pl=phones();if(left>3.05&&!H.local.length&&pl.length&&pl.every(n=>n in H.ans)){H.t0=Date.now()-(H.dur-3)*1000;pub();return tick()}
+  const v=Math.ceil(left);ov(v>=1&&v<=3?v:0);if(left<=0)reveal()}
+setInterval(tick,100);
+let ovV=0;
+function ov(v){const o=$('#ov');if(mode!=='host')v=0;if(v===ovV)return;ovV=v;document.body.classList.toggle('ovon',!!v);if(!v){o.hidden=true;return}o.hidden=false;const n=o.firstElementChild;n.textContent=v;n.style.color=['','var(--g)','var(--y)','var(--r)'][v];n.classList.remove('go');void n.offsetWidth;n.classList.add('go')}
+function boom(){if(mode!=='host'||matchMedia('(prefers-reduced-motion: reduce)').matches)return;const c=$('#cf'),x=c.getContext('2d'),dpr=Math.min(2,devicePixelRatio||1),W=innerWidth,Ht=innerHeight;c.width=W*dpr;c.height=Ht*dpr;x.setTransform(dpr,0,0,dpr,0,0);c.hidden=false;
+  const cols=['#e0412f','#2d6ae3','#f2b705','#1f9d55','#ffd24a','#ffffff'];const P=[];for(let i=0;i<260;i++){const a=Math.random()*Math.PI*2,sp=6+Math.random()*16;P.push({x:W/2,y:Ht/2,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-6,r:Math.random()*6.28,vr:(Math.random()-.5)*.4,w:6+Math.random()*8,h:4+Math.random()*6,c:cols[i%cols.length]})}
+  clearTimeout(boom.t);boom.t=setTimeout(()=>{x.clearRect(0,0,W,Ht);c.hidden=true},3200);const t0=performance.now();(function fr(now){const el=now-t0;x.clearRect(0,0,W,Ht);for(const p of P){p.vx*=.985;p.vy=p.vy*.985+.35;p.x+=p.vx;p.y+=p.vy;p.r+=p.vr;x.save();x.globalAlpha=Math.max(0,1-el/2600);x.translate(p.x,p.y);x.rotate(p.r);x.fillStyle=p.c;x.fillRect(-p.w/2,-p.h/2,p.w,p.h);x.restore()}if(el<2600)requestAnimationFrame(fr);else{x.clearRect(0,0,W,Ht);c.hidden=true}})(t0)}
 document.addEventListener('keydown',e=>{if(mode==='host'&&(e.key===' '||e.key==='Enter')&&!/INPUT|TEXTAREA|SELECT|BUTTON/.test(e.target.tagName)){e.preventDefault();next()}});
 
 /* ---------- PLAYER ---------- */
@@ -445,8 +459,8 @@ function pr(){
   if(bar&&g.ph!=='e'&&g.ph!=='lobby')el.insertAdjacentHTML('afterbegin',bar);
   const c=$('#chg');if(c)c.onclick=()=>{show('home');$('#nameI').value=P.name;$('#nameI').focus()};
 }
-function ptick(){const t=$('#ptl');if(!t)return;const h=hostPeer();const d=h?+h.presence.g.dur||20:20;t.textContent=Math.max(0,Math.ceil(d-(Date.now()-P.t)/1000))}
-setInterval(ptick,500);
+function ptick(){const t=$('#ptl');if(!t)return;const h=hostPeer(),g=h&&h.presence.g;if(!g)return;const left=typeof g.end==='number'&&room&&room.offset?(g.end-(Date.now()+room.offset()))/1000:(+g.dur||15)-(Date.now()-P.t)/1000;t.textContent=Math.max(0,Math.min(+g.dur||99,Math.ceil(left)))}
+setInterval(ptick,200);
 
 /* ---------- wiring ---------- */
 $('#exitB').onclick=()=>{ls('krole','');room&&room.presence({role:null,g:null,since:null,a:null,name:null}).catch(()=>{});show('home')};
