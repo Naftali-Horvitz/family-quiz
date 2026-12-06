@@ -349,7 +349,7 @@ function show(id){for(const m of ['home','host','play'])$('#'+m).hidden=m!==id;m
 function setConn(){const el=$('#conn');el.classList.toggle('on',connected);const n=room?room.peers().filter(p=>p.presence&&p.presence.role==='p').length:0;const oh=room&&mode==='host'&&room.peers().some(p=>!p.isMe&&p.presence&&p.presence.role==='host'&&(+p.presence.since||0)>H.since);$('#connT').textContent=oh?'מסך מנחה אחר נפתח, והשחקנים עוברים אליו':!room?'אין חיבור משותף':connected?(n?`מחובר · ${n} משתתפים`:'מחובר'):'מתחבר…'}
 
 /* ---------- HOST ---------- */
-const H={ph:'lobby',qi:-1,k:'',t0:0,dur:+(ls('kdur10')||10),sc:{},last:{},ans:{},local:[],since:0};
+const H={ph:'lobby',qi:-1,k:'',t0:0,dur:+(ls('kdur15')||15),sc:{},last:{},ans:{},local:[],since:0};
 const pname=p=>String(p.presence.name||'').slice(0,16).trim();
 function phones(){if(!room)return[];const s=new Set();for(const p of room.peers())if(p.presence&&p.presence.role==='p'&&pname(p))s.add(pname(p));return[...s]}
 function players(){return[...new Set([...phones(),...H.local])]}
@@ -381,7 +381,7 @@ function hr(){
     `;
     $('#qt').value=SRC;
     $('#jurl').textContent=location.origin+location.pathname;try{new QRCode($('#qr'),{text:location.origin+location.pathname,width:180,height:180})}catch(e){}
-    $('#durS').onchange=e=>{H.dur=+e.target.value;ls('kdur10',String(H.dur))};
+    $('#durS').onchange=e=>{H.dur=+e.target.value;ls('kdur15',String(H.dur))};
     $('#go').onclick=next;
     $('#locF').onsubmit=e=>{e.preventDefault();const n=$('#locI').value.trim().slice(0,16);if(n&&!H.local.includes(n)){H.local.push(n);pub()}hr();$('#locI').focus()};
     el.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{H.local.splice(+b.dataset.rm,1);pub();hr()});
