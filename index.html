@@ -316,7 +316,7 @@ const SND={on:ls('fq.snd')!=='0',ctx:null};
 function actx(){if(!SND.ctx){try{SND.ctx=new(window.AudioContext||window.webkitAudioContext)()}catch(e){return null}}if(SND.ctx.state==='suspended')SND.ctx.resume().catch(()=>{});return SND.ctx}
 function tone(f,d,type,vol,when){if(!SND.on)return;const c=actx();if(!c)return;const t=c.currentTime+(when||0),o=c.createOscillator(),g=c.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f,t);g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(vol||.2,t+.01);g.gain.exponentialRampToValueAtTime(0.0001,t+d);o.connect(g).connect(c.destination);o.start(t);o.stop(t+d+.05)}
 function noise(d,vol){if(!SND.on)return;const c=actx();if(!c)return;const n=Math.floor(c.sampleRate*d),b=c.createBuffer(1,n,c.sampleRate),x=b.getChannelData(0);for(let i=0;i<n;i++)x[i]=(Math.random()*2-1)*Math.pow(1-i/n,2.5);const s=c.createBufferSource(),g=c.createGain(),f=c.createBiquadFilter();f.type='lowpass';f.frequency.value=1800;g.gain.value=vol;s.buffer=b;s.connect(f).connect(g).connect(c.destination);s.start()}
-const sfx={tick:()=>tone(1100,.05,'square',.05),big:v=>tone([0,784,659,523][v]||600,.3,'triangle',.28),boom:()=>{noise(.7,.55);[523,659,784,1047].forEach((f,i)=>tone(f,.55,'triangle',.16,.06+i*.07))},ding:()=>{tone(880,.35,'sine',.2);tone(1320,.45,'sine',.14,.12)},fanfare:()=>{[523,659,784,1047,0,784,1047].forEach((f,i)=>f&&tone(f,.38,'triangle',.2,i*.17))}};
+const sfx={tick:()=>tone(1100,.05,'square',.05),big:v=>tone([0,784,659,523][v]||600,.3,'triangle',.28),boom:()=>{noise(.7,.55);[523,659,784,1047].forEach((f,i)=>tone(f,.55,'triangle',.16,.06+i*.07))},ding:()=>{tone(880,.35,'sine',.2);tone(1320,.45,'sine',.14,.12)},pop:()=>tone(660,.09,'sine',.16),ok:()=>[784,988,1319].forEach((f,i)=>tone(f,.28,'triangle',.2,i*.1)),no:()=>{tone(233,.32,'sawtooth',.1);tone(185,.42,'sawtooth',.09,.16)},fanfare:()=>{[523,659,784,1047,0,784,1047].forEach((f,i)=>f&&tone(f,.38,'triangle',.2,i*.17))}};
 function sndLabel(){const b=$('#sndB');b.textContent=SND.on?'🔊 סאונד':'🔇 מושתק';b.setAttribute('aria-pressed',String(SND.on))}
 
 /* ---------- supabase ---------- */
@@ -348,7 +348,7 @@ function makeRoom(code){
 const QP=new URLSearchParams(location.search),CODE=(QP.get('g')||'').replace(/\D/g,'').slice(0,6),ADM=QP.get('admin')==='1';
 let room=null,mode=null,connected=false,GAME={name:'',qs:[],settings:{}},PASS='';
 const PID=ls('fq.pid')||(()=>{const v='p'+Math.random().toString(36).slice(2,10);ls('fq.pid',v);return v})();
-function show(id){for(const m of ['home','create','join','host','play'])$('#'+m).hidden=m!==id;mode=id;$('#resetB').hidden=id!=='host';$('#sndB').hidden=id!=='host';$('#exitB').hidden=!(id==='host'||id==='play');$('#conn').hidden=!(id==='host'||id==='play');document.body.className=''}
+function show(id){for(const m of ['home','create','join','host','play'])$('#'+m).hidden=m!==id;mode=id;$('#resetB').hidden=id!=='host';$('#sndB').hidden=!(id==='host'||id==='play');$('#exitB').hidden=!(id==='host'||id==='play');$('#conn').hidden=!(id==='host'||id==='play');document.body.className=''}
 function setConn(){$('#conn').classList.toggle('on',connected);const n=room?room.peers().filter(p=>p.presence&&p.presence.role==='p').length:0;const oh=room&&mode==='host'&&room.peers().some(p=>!p.isMe&&p.presence&&p.presence.role==='host'&&(+p.presence.since||0)>H.since);$('#connT').textContent=oh?'מסך מנהל אחר נפתח':!room?'אין חיבור':connected?(mode==='host'?`מחובר · ${n} בטלפונים`:'מחובר'):'מתחבר…'}
 
 /* ---------- HOST ---------- */
@@ -487,6 +487,7 @@ function pr(){
   const h=hostPeer();const g=h&&h.presence.g;
   if(g&&g.ph==='q'&&g.k!==P.k){P.k=g.k;P.pick=null;P.t=Date.now()}
   const sig=JSON.stringify([g,P.pick]);if(sig===P.sig)return;P.sig=sig;
+  if(g){const st=g.ph+'|'+g.k;if(st!==P.snd){const first=P.snd==null;P.snd=st;if(!first){if(g.ph==='q')sfx.pop();else if(g.ph==='r'){sfx.boom();const sc0=Array.isArray(g.sc)?g.sc.find(r=>r[0]===PID):null;const got=sc0&&(+sc0[3]||0)>0;setTimeout(()=>got?sfx.ok():sfx.no(),650)}else if(g.ph==='b')sfx.ding();else if(g.ph==='e')sfx.fanfare()}}}
   const typed=$('#numI')?$('#numI').value:'';
   const sc=g&&Array.isArray(g.sc)?g.sc:[];const me=sc.findIndex(r=>r[0]===PID);const mr=me>=0?sc[me]:null;const t=g&&['mc','tf','num','who'].includes(g.t)?g.t:'mc';
   const bar=mr&&g.ph!=='lobby'&&g.ph!=='e'?`<div class="meb"><span class="nmc">${avSpan(P.av)}<span>${esc(P.name)}</span></span><span>סה"כ <b>${+mr[2]||0}</b> נק'</span></div>`:'';
@@ -512,7 +513,7 @@ function pr(){
   else if(g.ph==='b'){el.innerHTML=`<h2>${mr?'אתם במקום '+(me+1)+' מתוך '+sc.length:'טבלת הניקוד'}</h2>${mr?`<p class="big" style="font-size:44px;color:var(--gold)">${+mr[2]||0}</p><p class="mute">נקודות</p>`:''}<p class="mute">הסתכלו על המסך הגדול</p>`}
   else if(g.ph==='e'){el.innerHTML=`<h2>${me===0?'ניצחתם! 🏆':mr?'סיימתם במקום '+(me+1):'המשחק נגמר'}</h2>${mr?`<p class="big" style="font-size:44px;color:var(--gold)">${+mr[2]||0}</p>`:''}<p class="mute">תודה ששיחקתם!</p>`}
 }
-function ptick(){const t=$('#ptl');if(!t)return;const h=hostPeer(),g=h&&h.presence.g;if(!g)return;const left=typeof g.end==='number'?(g.end-hostNow())/1000:(+g.dur||15)-(Date.now()-P.t)/1000;t.textContent=Math.max(0,Math.min(+g.dur||99,Math.ceil(left)))}
+function ptick(){const t=$('#ptl');if(!t)return;const h=hostPeer(),g=h&&h.presence.g;if(!g)return;const left=typeof g.end==='number'?(g.end-hostNow())/1000:(+g.dur||15)-(Date.now()-P.t)/1000;const v=Math.max(0,Math.min(+g.dur||99,Math.ceil(left)));if(String(v)!==t.textContent){if(t.textContent!==''&&g.ph==='q'){if(v>=4&&v<=6)sfx.tick();else if(v>=1&&v<=3)sfx.big(v)}t.textContent=v}}
 setInterval(ptick,200);
 
 /* ---------- my games (home) ---------- */
@@ -538,15 +539,15 @@ function enterHost(){ls('fq.role.'+CODE,'h');const s=lj('fq.H.'+CODE,null);if(s&
   H.since=Date.now();$('#gname').textContent=GAME.name;$('#gname').hidden=false;room&&room.presence({role:'host',name:null,a:null,id:null});show('host');hr();pub();setConn()}
 function enterPlay(){ls('fq.role.'+CODE,'p');ls('fq.av',JSON.stringify(P.av));room&&room.presence({role:'p',id:PID,name:P.name,av:P.av,a:null,g:null,since:null});P.sig='';show('play');pr();setConn()}
 $('#exitB').onclick=()=>{ls('fq.role.'+CODE,null);room&&room.presence({role:null,g:null,since:null,a:null,id:null,name:null});show('join');$('#nameI').value=P.name;drawPick()};
-$('#sndB').onclick=()=>{SND.on=!SND.on;ls('fq.snd',SND.on?'1':'0');sndLabel();if(SND.on){actx();sfx.ding()}};sndLabel();
-document.addEventListener('pointerdown',()=>{if(mode==='host'&&SND.on)actx()});
+$('#sndB').onclick=()=>{SND.on=!SND.on;$('#sndB').classList.toggle('off',!SND.on);ls('fq.snd',SND.on?'1':'0');sndLabel();if(SND.on){actx();sfx.ding()}};sndLabel();
+document.addEventListener('pointerdown',()=>{if((mode==='host'||mode==='play')&&SND.on)actx()});
 let rsT=null;
 $('#resetB').onclick=()=>{const b=$('#resetB');if(!rsT){b.textContent='לחצו שוב לאישור';rsT=setTimeout(()=>{rsT=null;b.textContent='איפוס והתחלה מחדש'},3500);return}clearTimeout(rsT);rsT=null;b.textContent='איפוס והתחלה מחדש';Object.assign(H,{ph:'lobby',qi:-1,k:'',t0:0,sc:{},last:{},ans:{}});pub();hr()};
 $('#codeF').onsubmit=e=>{e.preventDefault();const c=$('#codeI').value.replace(/\D/g,'');if(c.length!==6){const m=$('#codeE');m.textContent='הקוד הוא 6 ספרות';m.hidden=false;return}location.href='?g='+c};
 $('#newB').onclick=()=>{show('create');$('#nName').focus()};
 $('#newF').onsubmit=async e=>{e.preventDefault();const m=$('#newE');m.hidden=true;const n=$('#nName').value.trim(),p=$('#nPass').value;if(p!==$('#nPass2').value){m.textContent='הסיסמאות לא זהות';m.hidden=false;return}
   const b=$('#newGo');b.disabled=true;b.textContent='יוצר…';try{const code=await rpc('create_game',{p_name:n,p_pass:p,p_questions:parse(EXAMPLE)});ls('fq.pw.'+code,p);ls('fq.role.'+code,'h');addMine(code,n);location.href='?g='+code}catch(err){m.textContent=errText(err);m.hidden=false;b.disabled=false;b.textContent='יצירת המשחק'}};
-$('#joinF').onsubmit=e=>{e.preventDefault();const n=$('#nameI').value.trim().slice(0,16);if(!n)return;P.name=n;ls('fq.name',n);enterPlay()};
+$('#joinF').onsubmit=e=>{e.preventDefault();if(SND.on)actx();const n=$('#nameI').value.trim().slice(0,16);if(!n)return;P.name=n;ls('fq.name',n);enterPlay()};
 $('#admB').onclick=()=>{$('#admF').hidden=!$('#admF').hidden;if(!$('#admF').hidden)$('#admI').focus()};
 async function adminLogin(pass,quiet){const m=$('#admE');m.hidden=true;try{const d=await rpc('admin_load',{p_code:CODE,p_pass:pass});PASS=pass;GAME={name:String(d.name||''),qs:cleanQs(d.questions),settings:d.settings||{}};ls('fq.pw.'+CODE,pass);addMine(CODE,GAME.name);enterHost();return true}catch(err){if(!quiet){m.textContent=errText(err);m.hidden=false}else ls('fq.pw.'+CODE,null);return false}}
 $('#admF').onsubmit=e=>{e.preventDefault();adminLogin($('#admI').value,false)};
