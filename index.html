@@ -63,7 +63,8 @@ input,select,textarea{background:#fff;color:#1b2559;border:2px solid transparent
 .card{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px;display:grid;gap:12px}
 .card h2{font-size:24px}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.row>input{flex:1 1 170px;width:auto}
-.mine{display:flex;flex-wrap:wrap;gap:8px}.mine a{color:var(--ink);background:var(--panel2);border-radius:12px;padding:8px 14px;text-decoration:none;min-height:44px;display:inline-flex;align-items:center;gap:8px}
+a.btn{display:inline-flex;align-items:center;text-decoration:none}
+.mine{display:grid;gap:10px}.gi{background:var(--panel2);border-radius:14px;padding:12px 14px;display:grid;gap:10px}.gh{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}.gh b{font-size:18px}.gm{margin:0}
 @media(max-width:760px){#home{grid-template-columns:minmax(0,1fr)}.remote{max-width:210px}#home .art{order:-1}}
 </style>
 <main id="home" class="wrap" hidden>
@@ -82,7 +83,8 @@ input,select,textarea{background:#fff;color:#1b2559;border:2px solid transparent
         <div><button class="btn ghost" id="newB">פתיחת משחק</button></div>
       </div>
       <div class="card" id="mineC" hidden>
-        <h2>המשחקים שפתחתי</h2>
+        <h2>המשחקים שלי</h2>
+        <p class="mute small" style="margin:0">המשחקים שפתחתם או ניהלתם מהמכשיר הזה.</p>
         <div class="mine" id="mineL"></div>
       </div>
     </div>
@@ -162,6 +164,8 @@ input,select,textarea{background:#fff;color:#1b2559;border:2px solid transparent
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px}
 .panel summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
 .panel textarea{min-height:320px;line-height:1.6;margin:10px 0}
+.pv{display:grid;gap:10px;margin:10px 0}.pvs{margin:0;font-weight:500}.pvc{background:var(--panel2);border-radius:14px;padding:12px;border:2px solid transparent;display:grid;gap:8px}.pvc.miss{border-color:#ffc9c9;background:rgba(224,49,49,.45)}
+.pva{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.pvo{border:2px solid transparent;border-radius:10px;padding:8px 10px;color:#fff;font-weight:500;min-height:44px;text-align:start;cursor:pointer;opacity:.72}.pvo.c2{color:#3b2a00}.pvo.on{opacity:1;border-color:#fff;box-shadow:0 0 0 3px rgba(255,255,255,.65)}@media(max-width:520px){.pva{grid-template-columns:minmax(0,1fr)}}
 .join{display:flex;gap:22px;align-items:center;justify-content:center;flex-wrap:wrap;text-align:center}
 .join #qr{background:#fff;padding:10px;border-radius:14px;width:200px;height:200px}
 .join b{display:block;font-family:"Secular One";font-weight:400;font-size:clamp(34px,5vw,60px);letter-spacing:.08em;line-height:1.1}
@@ -210,24 +214,52 @@ $('#keys').innerHTML=KC.map((c,i)=>{const x=i%2?160:60,y=i<2?130:220;return `<re
 
 /* ---------- questions: text <-> list ---------- */
 const EXAMPLE=`איזה צבע יוצא מערבוב של כחול וצהוב?
-אדום
-*ירוק
-סגול
-כתום
+א. אדום
+ב. ירוק ✔️
+ג. סגול
+ד. כתום
 
 כמה ימים יש בשבוע?
-5
-6
-*7
-8
+א. 5
+ב. 6
+ג. 7 ✔️
+ד. 8
 
 מה בירת ישראל?
-תל אביב
-*ירושלים
-חיפה
-באר שבע`;
-function parse(t){return String(t||'').replace(/\r/g,'').split(/\n\s*\n/).map(b=>{const L=b.split('\n').map(s=>s.trim()).filter(Boolean);if(L.length<3)return null;let c=-1;const o=L.slice(1,5).map((s,i)=>{if(s.startsWith('*')){c=i;s=s.slice(1).trim()}return s});return c<0?null:{q:L[0],o,c}}).filter(Boolean)}
-const toText=qs=>qs.map(q=>[q.q,...q.o.map((o,i)=>(i===q.c?'*':'')+o)].join('\n')).join('\n\n');
+א. תל אביב
+ב. ירושלים ✔️
+ג. חיפה
+ד. באר שבע`;
+function smartParse(text){
+  const MARKG=/\s*(\(\s*(?:נכון|תשובה נכונה)\s*\)|✔️|✔|✅|☑️|☑)\s*/g,MARK1=/(\(\s*(?:נכון|תשובה נכונה)\s*\)|✔|✅|☑)/;
+  const out=[];let cur=null,blank=false;
+  for(const raw of String(text||'').replace(/\r/g,'').split('\n')){
+    let t=raw.replace(/\*\*|__/g,'').replace(/[‎‏‪-‮]/g,'').trim();
+    if(!t){blank=true;continue}
+    let mark=false;
+    if(/^\*/.test(t)){mark=true;t=t.replace(/^\*+\s*/,'')}
+    if(/\*$/.test(t)){mark=true;t=t.replace(/\s*\*+$/,'')}
+    if(MARK1.test(t)){mark=true;t=t.replace(MARKG,' ').trim()}
+    const letter=/^([א-ד]|[a-dA-D])\s*[.)\-:]\s*/.exec(t),num=/^(\d{1,3})\s*[.)\-:]\s+/.exec(t),isQ=/[?؟]\s*$/.test(t);
+    let startQ;
+    if(!cur)startQ=true;
+    else if(letter)startQ=false;
+    else if(num&&cur.numAns&&cur.o.length<4)startQ=false;
+    else if(cur.o.length>=4)startQ=true;
+    else if(cur.o.length>=2&&(num||blank))startQ=true;
+    else startQ=false;
+    blank=false;
+    if(startQ){if(cur)out.push(cur);cur={q:t.replace(/^\d{1,3}\s*[.)\-:]\s*/,'').slice(0,300),o:[],c:-1,numAns:false,extra:0};continue}
+    let a=t;if(letter)a=t.slice(letter[0].length);else if(num){a=t.slice(num[0].length);cur.numAns=true}
+    a=a.replace(/^[-•·]\s*/,'').trim();if(!a)continue;
+    if(cur.o.length<4){if(mark&&cur.c<0)cur.c=cur.o.length;cur.o.push(a.slice(0,120))}else cur.extra++;
+  }
+  if(cur)out.push(cur);
+  return out.map(({q,o,c,extra})=>({q,o,c,extra}));
+}
+const parse=t=>smartParse(t).filter(q=>q.c>=0&&q.o.length>=2).map(({q,o,c})=>({q,o,c}));
+const toText=qs=>qs.map(q=>[q.q,...q.o.map((o,i)=>'אבגד'[i]+'. '+o+(i===q.c?' ✔️':''))].join('\n')).join('\n\n');
+function addMine(code,name){ls('fq.mine',JSON.stringify([{code,name},...lj('fq.mine',[]).filter(x=>x.code!==code)].slice(0,30)))}
 const cleanQs=a=>Array.isArray(a)?a.filter(q=>q&&typeof q.q==='string'&&Array.isArray(q.o)&&q.o.length>=2&&Number.isInteger(q.c)&&q.c>=0&&q.c<q.o.length).map(q=>({q:String(q.q).slice(0,300),o:q.o.slice(0,4).map(s=>String(s).slice(0,120)),c:q.c})):[];
 
 /* ---------- supabase ---------- */
@@ -256,7 +288,7 @@ function makeRoom(code){
 }
 
 /* ---------- state ---------- */
-const CODE=(new URLSearchParams(location.search).get('g')||'').replace(/\D/g,'').slice(0,6);
+const QP=new URLSearchParams(location.search),CODE=(QP.get('g')||'').replace(/\D/g,'').slice(0,6),ADM=QP.get('admin')==='1';
 let room=null,mode=null,connected=false,GAME={name:'',qs:[],settings:{}},PASS='';
 const PID=ls('fq.pid')||(()=>{const v='p'+Math.random().toString(36).slice(2,10);ls('fq.pid',v);return v})();
 function show(id){for(const m of ['home','create','join','host','play'])$('#'+m).hidden=m!==id;mode=id;$('#resetB').hidden=id!=='host';$('#exitB').hidden=!(id==='host'||id==='play');$('#conn').hidden=!(id==='host'||id==='play');document.body.className=''}
@@ -276,6 +308,10 @@ const boardDue=()=>(H.qi+1)%4===0||H.qi+1>=QS().length;
 function reveal(){if(H.ph!=='q')return;ov(0);boom();const q=QS()[H.qi];H.ph='r';for(const[id,a]of Object.entries(H.ans)){const p=a.c===q.c?500+Math.round(500*Math.max(0,1-a.ms/(H.dur*1000))):0;H.last[id]=p;H.sc[id]=(H.sc[id]||0)+p}for(const id of players())if(!(id in H.sc))H.sc[id]=0;pub();hr()}
 function next(){const n=QS().length;if(H.ph==='lobby'){if(!n)return;H.sc={};ask(0)}else if(H.ph==='q')reveal();else if(H.ph==='r'){if(boardDue()){H.ph='b';pub();hr()}else ask(H.qi+1)}else if(H.ph==='b'){H.qi+1<n?ask(H.qi+1):(H.ph='e',pub(),hr())}else if(H.ph==='e'){H.ph='lobby';H.qi=-1;H.sc={};H.last={};pub();hr()}}
 function collect(){if(H.ph!=='q'||!room)return;const q=QS()[H.qi];let ch=false;const hostMs=Date.now()-H.t0;for(const p of room.peers()){const pr=p.presence;if(!pr||pr.role!=='p'||!pr.a||pr.a.k!==H.k||typeof pr.id!=='string')continue;const c=pr.a.c;if(!(pr.id in H.ans)&&Number.isInteger(c)&&c>=0&&c<q.o.length){const pm=Number(pr.a.ms);H.ans[pr.id]={c,ms:Number.isFinite(pm)?Math.min(hostMs,Math.max(0,pm)):hostMs};ch=true}}if(ch)hr()}
+const ED={open:false,text:null,name:null};
+function renderPv(){const box=$('#pv');if(!box)return;const list=smartParse($('#qt').value);const miss=list.filter(q=>q.c<0||q.o.length<2).length;
+  box.innerHTML=`<p class="pvs">${list.length?`נמצאו ${list.length} שאלות`:'עוד אין שאלות'}${miss?` · <span style="background:rgba(224,49,49,.6);border-radius:8px;padding:2px 8px">ב-${miss} חסרה תשובה נכונה</span>`:''}</p>`+list.map((q,i)=>`<div class="pvc ${q.c<0||q.o.length<2?'miss':''}"><b>${i+1}. ${esc(q.q)}</b><div class="pva">${q.o.map((o,j)=>`<button type="button" class="pvo c${j} ${j===q.c?'on':''}" data-q="${i}" data-a="${j}" aria-pressed="${j===q.c}">${j===q.c?'✓ ':''}${esc(o)}</button>`).join('')}</div>${q.o.length<2?'<span class="small">צריך לפחות 2 תשובות</span>':q.c<0?'<span class="small">לחצו על התשובה הנכונה</span>':''}${q.extra?'<span class="small mute">היו יותר מ-4 תשובות, נשארו 4 הראשונות</span>':''}</div>`).join('');
+  box.querySelectorAll('.pvo').forEach(b=>b.onclick=()=>{const L=smartParse($('#qt').value);const q=L[+b.dataset.q];if(!q)return;q.c=+b.dataset.a;ED.text=toText(L);$('#qt').value=ED.text;renderPv()})}
 let saveT=null;function saveSettings(){clearTimeout(saveT);saveT=setTimeout(()=>{rpc('admin_save',{p_code:CODE,p_pass:PASS,p_name:GAME.name,p_questions:GAME.qs,p_settings:{dur:H.dur,local:H.local}}).catch(()=>{})},600)}
 function lbHtml(rows,showLast){return `<ol class="lb ${rows.length>8?'two':''}">${rows.map(([id,s],i)=>`<li><span class="n">${i+1}</span><span>${esc(nm(id))}</span>${showLast&&H.last[id]?`<span class="pl" dir="ltr">+${H.last[id]}</span>`:'<span></span>'}<span class="s">${s}</span></li>`).join('')}</ol>`}
 const joinUrl=()=>location.origin+location.pathname+'?g='+CODE;
@@ -293,18 +329,27 @@ function hr(){
     <div class="panel"><b>משתתפים בלי טלפון</b><p class="small mute" style="margin:4px 0 10px">מראים באצבעות את מספר התשובה, 1 עד 4, ואחרי החשיפה המנהל מסמן מי צדק.</p>
     <form class="row" id="locF"><input id="locI" maxlength="16" placeholder="שם המשתתף"><button class="btn ghost">הוספה</button></form>
     <div class="plist" style="justify-content:flex-start;margin-top:10px">${H.local.map((n,i)=>`<button class="chip" data-rm="${i}" style="border:0;cursor:pointer;min-height:40px" aria-label="הסרה">${esc(n)} ✕</button>`).join('')}</div></div>
-    <details class="panel"><summary>עריכת השאלות ושם המשחק</summary>
+    <details class="panel" id="edD" ${ED.open?'open':''}><summary>עריכת השאלות ושם המשחק</summary>
     <label class="small">שם המשחק<input id="gnI" maxlength="60"></label>
-    <p class="small mute">שורה ראשונה: השאלה. אחריה עד 4 תשובות, כל אחת בשורה. לפני התשובה הנכונה שמים כוכבית (*). בין שאלה לשאלה משאירים שורה ריקה.</p>
-    <textarea id="qt" dir="rtl"></textarea><div class="row"><button class="btn" id="saveQ">שמירה</button><span id="qmsg" class="small" style="align-self:center"></span></div></details>
+    <p class="small mute">אפשר להדביק שאלות בכל צורה, גם ישר מוואטסאפ: עם מספור, עם אותיות א-ד, ועם ✔️ או כוכבית (*) ליד התשובה הנכונה. בין שאלה לשאלה עדיף להשאיר שורה ריקה. בתצוגה שמתחת אפשר ללחוץ על תשובה כדי לסמן שהיא הנכונה.</p>
+    <textarea id="qt" dir="rtl" placeholder="מה בירת ישראל?&#10;א. תל אביב&#10;ב. ירושלים ✔️&#10;ג. חיפה"></textarea>
+    <div class="pv" id="pv"></div>
+    <div class="row"><button class="btn" id="saveQ">שמירת השאלות</button><span id="qmsg" class="small"></span></div></details>
     <details class="panel"><summary>מחיקת המשחק</summary><p class="small mute">המשחק, השאלות והקישור יימחקו לתמיד.</p><button class="btn ghost" id="delB">מחיקת המשחק</button> <span id="delM" class="small"></span></details>`;
-    $('#gnI').value=GAME.name;$('#qt').value=toText(qs);
+    $('#gnI').value=ED.name??GAME.name;$('#qt').value=ED.text??toText(qs);renderPv();
+    $('#edD').ontoggle=()=>{ED.open=$('#edD').open};
+    $('#gnI').oninput=e=>{ED.name=e.target.value};
+    let pvT=null;$('#qt').oninput=e=>{ED.text=e.target.value;clearTimeout(pvT);pvT=setTimeout(renderPv,250)};
     try{new QRCode($('#qr'),{text:joinUrl(),width:180,height:180})}catch(e){}
     $('#durS').onchange=e=>{H.dur=+e.target.value;save();saveSettings()};
     $('#go').onclick=next;
     $('#locF').onsubmit=e=>{e.preventDefault();const n=$('#locI').value.trim().slice(0,16);if(n&&!H.local.includes(n)){H.local.push(n);H.names['L:'+n]=n;pub();saveSettings()}hr();$('#locI').focus()};
     el.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{H.local.splice(+b.dataset.rm,1);pub();saveSettings();hr()});
-    $('#saveQ').onclick=async()=>{const p=parse($('#qt').value),name=$('#gnI').value.trim()||GAME.name;const m=$('#qmsg');if(!p.length){m.textContent='לא נמצאו שאלות תקינות. בדקו שיש כוכבית ליד כל תשובה נכונה';return}m.textContent='שומר…';try{await rpc('admin_save',{p_code:CODE,p_pass:PASS,p_name:name,p_questions:p,p_settings:{dur:H.dur,local:H.local}});GAME.qs=p;GAME.name=name;$('#gname').textContent=name;hr();$('#qmsg')&&($('#qmsg').textContent='')}catch(e){m.textContent=errText(e)}};
+    $('#saveQ').onclick=async()=>{const m=$('#qmsg');const list=smartParse($('#qt').value);const name=($('#gnI').value.trim()||GAME.name).slice(0,60);
+      if(!list.length){m.textContent='לא נמצאו שאלות. כל שאלה צריכה לפחות 2 תשובות';return}
+      const bad=list.filter(q=>q.c<0||q.o.length<2).length;if(bad){m.textContent=bad===1?'בשאלה אחת חסרה תשובה נכונה. לחצו עליה בתצוגה':'ב-'+bad+' שאלות חסרה תשובה נכונה. לחצו עליה בתצוגה';return}
+      const qs2=list.map(({q,o,c})=>({q,o,c}));m.textContent='שומר…';
+      try{await rpc('admin_save',{p_code:CODE,p_pass:PASS,p_name:name,p_questions:qs2,p_settings:{dur:H.dur,local:H.local}});GAME.qs=qs2;GAME.name=name;ED.text=null;ED.name=null;$('#gname').textContent=name;addMine(CODE,name);hr();const mm=$('#qmsg');if(mm)mm.textContent='נשמר ✓ '+qs2.length+' שאלות'}catch(e){m.textContent=errText(e)}};
     let delArm=false;$('#delB').onclick=async()=>{const m=$('#delM');if(!delArm){delArm=true;m.textContent='לחצו שוב כדי למחוק לתמיד';setTimeout(()=>{delArm=false;m.textContent=''},4000);return}m.textContent='מוחק…';try{await rpc('admin_delete',{p_code:CODE,p_pass:PASS});ls('fq.pw.'+CODE,null);ls('fq.H.'+CODE,null);ls('fq.role.'+CODE,null);ls('fq.mine',JSON.stringify(lj('fq.mine',[]).filter(x=>x.code!==CODE)));room&&room.presence({role:null,g:null});location.href='./'}catch(e){m.textContent=errText(e)}};
     return;
   }
@@ -364,6 +409,22 @@ function pr(){
 function ptick(){const t=$('#ptl');if(!t)return;const h=hostPeer(),g=h&&h.presence.g;if(!g)return;const left=typeof g.end==='number'?(g.end-hostNow())/1000:(+g.dur||15)-(Date.now()-P.t)/1000;t.textContent=Math.max(0,Math.min(+g.dur||99,Math.ceil(left)))}
 setInterval(ptick,200);
 
+/* ---------- my games (home) ---------- */
+const MS={};
+function addMineKeep(code,name){ls('fq.mine',JSON.stringify(lj('fq.mine',[]).map(x=>x.code===code?{code,name}:x)))}
+function dropMine(code){ls('fq.mine',JSON.stringify(lj('fq.mine',[]).filter(x=>x.code!==code)));for(const k of ['fq.pw.','fq.H.','fq.role.'])ls(k+code,null)}
+function renderMine(){const L=lj('fq.mine',[]);$('#mineC').hidden=!L.length;$('#mineL').innerHTML=L.map(x=>{const c=String(x.code).replace(/\D/g,'');const gone=MS[c]==='gone';return `<div class="gi" data-code="${c}"><div class="gh"><b>${esc(x.name)}</b><span class="mute small" dir="ltr">קוד ${c}</span>${gone?'<span class="chip">המשחק נמחק</span>':''}</div><div class="row">${gone?'<button class="btn ghost sm" data-act="rm">הסרה מהרשימה</button>':`<a class="btn sm" href="?g=${c}&admin=1">ניהול ועריכה</a><button class="btn ghost sm" data-act="dup">שכפול</button><button class="btn ghost sm" data-act="del">מחיקה</button>`}</div><form class="row gpw" hidden><input type="password" placeholder="סיסמת המנהל" autocomplete="current-password" required><button class="btn sm">אישור</button></form><p class="small gm" hidden></p></div>`}).join('')}
+async function mineRun(el,act,pw){const c=el.dataset.code,m=el.querySelector('.gm'),f=el.querySelector('.gpw');const it=lj('fq.mine',[]).find(x=>x.code===c)||{name:''};m.hidden=false;m.textContent=act==='dup'?'משכפל…':'מוחק…';
+  try{if(act==='dup'){const nc=await rpc('duplicate_game',{p_code:c,p_pass:pw,p_name:(it.name+' (עותק)').slice(0,60)});ls('fq.pw.'+c,pw);ls('fq.pw.'+nc,pw);ls('fq.mine',JSON.stringify([{code:nc,name:(it.name+' (עותק)').slice(0,60)},...lj('fq.mine',[])].slice(0,30)));renderMine();const n=$('#mineL').querySelector('.gm');if(n){n.hidden=false;n.textContent='נוצר עותק עם אותה סיסמה. אפשר לשנות בו שם ושאלות'}}
+  else{await rpc('admin_delete',{p_code:c,p_pass:pw});dropMine(c);renderMine()}}
+  catch(e){const t=errText(e);m.textContent=t;if(String(e.message).includes('bad_password')){ls('fq.pw.'+c,null);f.dataset.act=act;f.hidden=false;f.querySelector('input').focus()}if(String(e.message).includes('not_found')){MS[c]='gone';renderMine()}}}
+$('#mineL').addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const el=b.closest('.gi'),c=el.dataset.code,act=b.dataset.act,m=el.querySelector('.gm');
+  if(act==='rm'){dropMine(c);renderMine();return}
+  if(act==='del'&&!b.dataset.armed){b.dataset.armed='1';b.textContent='לחצו שוב למחיקה לתמיד';setTimeout(()=>{b.dataset.armed='';b.textContent='מחיקה'},4000);return}
+  const pw=ls('fq.pw.'+c);if(pw){mineRun(el,act,pw);return}
+  const f=el.querySelector('.gpw');f.dataset.act=act;f.hidden=false;m.hidden=false;m.textContent='צריך את סיסמת המנהל של המשחק';f.querySelector('input').focus()});
+$('#mineL').addEventListener('submit',e=>{e.preventDefault();const f=e.target.closest('.gpw');if(!f)return;const el=f.closest('.gi');const pw=f.querySelector('input').value;f.hidden=true;mineRun(el,f.dataset.act,pw)});
+
 /* ---------- pages ---------- */
 function enterHost(){ls('fq.role.'+CODE,'h');const s=lj('fq.H.'+CODE,null);if(s&&typeof s==='object'){for(const k of ['ph','qi','k','t0','sc','last','ans','names'])if(k in s)H[k]=s[k]}
   H.dur=+(GAME.settings&&GAME.settings.dur)||H.dur;H.local=Array.isArray(GAME.settings&&GAME.settings.local)?GAME.settings.local.map(String).slice(0,40):[];for(const n of H.local)H.names['L:'+n]=n;
@@ -376,14 +437,14 @@ $('#resetB').onclick=()=>{const b=$('#resetB');if(!rsT){b.textContent='לחצו 
 $('#codeF').onsubmit=e=>{e.preventDefault();const c=$('#codeI').value.replace(/\D/g,'');if(c.length!==6){const m=$('#codeE');m.textContent='הקוד הוא 6 ספרות';m.hidden=false;return}location.href='?g='+c};
 $('#newB').onclick=()=>{show('create');$('#nName').focus()};
 $('#newF').onsubmit=async e=>{e.preventDefault();const m=$('#newE');m.hidden=true;const n=$('#nName').value.trim(),p=$('#nPass').value;if(p!==$('#nPass2').value){m.textContent='הסיסמאות לא זהות';m.hidden=false;return}
-  const b=$('#newGo');b.disabled=true;b.textContent='יוצר…';try{const code=await rpc('create_game',{p_name:n,p_pass:p,p_questions:parse(EXAMPLE)});ls('fq.pw.'+code,p);ls('fq.role.'+code,'h');ls('fq.mine',JSON.stringify([{code,name:n},...lj('fq.mine',[]).filter(x=>x.code!==code)].slice(0,20)));location.href='?g='+code}catch(err){m.textContent=errText(err);m.hidden=false;b.disabled=false;b.textContent='יצירת המשחק'}};
+  const b=$('#newGo');b.disabled=true;b.textContent='יוצר…';try{const code=await rpc('create_game',{p_name:n,p_pass:p,p_questions:parse(EXAMPLE)});ls('fq.pw.'+code,p);ls('fq.role.'+code,'h');addMine(code,n);location.href='?g='+code}catch(err){m.textContent=errText(err);m.hidden=false;b.disabled=false;b.textContent='יצירת המשחק'}};
 $('#joinF').onsubmit=e=>{e.preventDefault();const n=$('#nameI').value.trim().slice(0,16);if(!n)return;P.name=n;ls('fq.name',n);enterPlay()};
 $('#admB').onclick=()=>{$('#admF').hidden=!$('#admF').hidden;if(!$('#admF').hidden)$('#admI').focus()};
-async function adminLogin(pass,quiet){const m=$('#admE');m.hidden=true;try{const d=await rpc('admin_load',{p_code:CODE,p_pass:pass});PASS=pass;GAME={name:String(d.name||''),qs:cleanQs(d.questions),settings:d.settings||{}};ls('fq.pw.'+CODE,pass);enterHost();return true}catch(err){if(!quiet){m.textContent=errText(err);m.hidden=false}else ls('fq.pw.'+CODE,null);return false}}
+async function adminLogin(pass,quiet){const m=$('#admE');m.hidden=true;try{const d=await rpc('admin_load',{p_code:CODE,p_pass:pass});PASS=pass;GAME={name:String(d.name||''),qs:cleanQs(d.questions),settings:d.settings||{}};ls('fq.pw.'+CODE,pass);addMine(CODE,GAME.name);enterHost();return true}catch(err){if(!quiet){m.textContent=errText(err);m.hidden=false}else ls('fq.pw.'+CODE,null);return false}}
 $('#admF').onsubmit=e=>{e.preventDefault();adminLogin($('#admI').value,false)};
 
 (async()=>{
-  if(!CODE){const mine=lj('fq.mine',[]);if(mine.length){$('#mineC').hidden=false;$('#mineL').innerHTML=mine.map(x=>`<a href="?g=${esc(String(x.code).replace(/\D/g,''))}">${esc(x.name)} <span class="mute small" dir="ltr">${esc(x.code)}</span></a>`).join('')}show('home');return}
+  if(!CODE){show('home');renderMine();const L=lj('fq.mine',[]);await Promise.all(L.map(async x=>{const c=String(x.code).replace(/\D/g,'');try{const i=await rpc('game_info',{p_code:c});if(!i)MS[c]='gone';else if(i.name&&i.name!==x.name)addMineKeep(c,String(i.name))}catch(e){}}));renderMine();return}
   show('join');$('#nameI').value=P.name;$('#jTitle').textContent='טוען…';
   let info=null;try{info=await rpc('game_info',{p_code:CODE})}catch(e){$('#jTitle').textContent='אין חיבור לשרת';const m=$('#jErr');m.textContent='בדקו את האינטרנט ורעננו את הדף';m.hidden=false;return}
   if(!info){$('#jTitle').textContent='המשחק לא נמצא';$('#joinF').hidden=true;$('#admB').hidden=true;const m=$('#jErr');m.innerHTML='אולי הקוד שגוי, או שהמשחק נמחק. <a href="./" style="color:#fff">לעמוד הראשי</a>';m.hidden=false;return}
@@ -391,7 +452,8 @@ $('#admF').onsubmit=e=>{e.preventDefault();adminLogin($('#admI').value,false)};
   room=makeRoom(CODE);
   if(room){room.onConnection(c=>{connected=c;setConn()});room.onPeers(()=>{setConn();if(mode==='host'){collect();if(H.ph==='lobby'){const lp=$('#lp');if(lp)lp.innerHTML=lpHtml()}else if(H.ph==='q'){const a=$('#ansC');if(a)a.textContent=`ענו ${Object.keys(H.ans).length} מתוך ${phones().length}`}}else if(mode==='play')pr()})}
   const role=ls('fq.role.'+CODE),pw=ls('fq.pw.'+CODE);
-  if(role==='h'&&pw){if(await adminLogin(pw,true))return}
+  if((role==='h'||ADM)&&pw){if(await adminLogin(pw,true))return}
+  if(ADM){$('#admF').hidden=false;$('#admI').focus();return}
   if(role==='p'&&P.name)enterPlay();
 })();
 }
