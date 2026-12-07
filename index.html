@@ -164,6 +164,10 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px}
 .panel summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
 .panel textarea{min-height:320px;line-height:1.6;margin:10px 0}
+.qimg{display:block;margin:0 auto;max-width:min(100%,820px);max-height:34vh;object-fit:contain;border-radius:16px;border:4px solid #fff;box-shadow:0 8px 0 rgba(0,0,0,.15);background:#fff}.hq.withimg{font-size:clamp(24px,3.4vw,44px)}#hs.hasimg{gap:12px}#hs.hasimg .cd{font-size:clamp(44px,6vw,84px)}#hs.hasimg .opt{min-height:64px;padding:10px 18px;font-size:clamp(18px,2.2vw,28px)}#hs.hasimg .qimg{max-height:28vh}
+.numa{font-family:'Secular One',sans-serif;font-size:clamp(80px,13vw,170px);line-height:1;text-align:center;color:#3b2a00;text-shadow:0 6px 0 rgba(255,255,255,.35)}
+.opts.tf .opt{min-height:130px;justify-content:center;font-size:clamp(28px,3.6vw,48px)}
+.pvh{display:flex;gap:8px;justify-content:space-between;align-items:flex-start}.pvh .chip{flex:none}.pvi{max-width:220px;max-height:140px;border-radius:10px;border:2px solid #fff;background:#fff}.pvn{background:rgba(255,255,255,.18);border-radius:10px;padding:8px 10px}
 .pv{display:grid;gap:10px;margin:10px 0}.pvs{margin:0;font-weight:500}.pvc{background:var(--panel2);border-radius:14px;padding:12px;border:2px solid transparent;display:grid;gap:8px}.pvc.miss{border-color:#ffc9c9;background:rgba(224,49,49,.45)}
 .pva{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.pvo{border:2px solid transparent;border-radius:10px;padding:8px 10px;color:#fff;font-weight:500;min-height:44px;text-align:start;cursor:pointer;opacity:.72}.pvo.c2{color:#3b2a00}.pvo.on{opacity:1;border-color:#fff;box-shadow:0 0 0 3px rgba(255,255,255,.65)}@media(max-width:520px){.pva{grid-template-columns:minmax(0,1fr)}}
 .join{display:flex;gap:22px;align-items:center;justify-content:center;flex-wrap:wrap;text-align:center}
@@ -194,7 +198,10 @@ body.rv0::before,body.rv0::after,body.rv1::before,body.rv1::after,body.rv2::befo
 .key svg{width:46px;height:46px}.key:active{transform:translateY(3px)}
 .key.sel{border-color:#fff;box-shadow:0 0 0 5px #fff}.keys.locked .key:not(.sel){opacity:.25}
 .res{border-radius:24px;padding:28px 16px;border:3px solid rgba(255,255,255,.5)}.res.ok{background:#2f9e44}.res.no{background:#e03131}
-.res .big{font-size:44px}
+.res .big{font-size:40px}
+.pimg{display:block;margin:0 auto;max-width:100%;max-height:26vh;object-fit:contain;border-radius:14px;border:3px solid #fff;background:#fff}
+.keys.tf{grid-template-columns:repeat(2,minmax(0,1fr))}.keys.tf .key{min-height:160px;font-size:24px}
+.numf{display:flex;gap:10px}.numf input{font-size:30px;text-align:center;min-height:64px;flex:1}.numf .btn{min-height:64px}
 .tmr{font-family:"Secular One";font-size:40px;line-height:1;color:var(--gold)}
 .meb{display:flex;justify-content:space-between;gap:8px;background:var(--panel2);border-radius:14px;padding:10px 14px;font-size:16px}.meb b{color:var(--gold);font-size:20px}
 </style>
@@ -213,7 +220,14 @@ const KC=['#fa5252','#339af0','#fcc419','#40c057'];
 $('#keys').innerHTML=KC.map((c,i)=>{const x=i%2?160:60,y=i<2?130:220;return `<rect x="${x}" y="${y}" width="80" height="74" rx="18" fill="${c}"/><rect x="${x}" y="${y}" width="80" height="74" rx="18" fill="url(#gl)"/><rect x="${x}" y="${y+64}" width="80" height="10" rx="5" fill="rgba(0,0,0,.25)"/>`+[`<path d="M${x+40} ${y+20} ${x+58} ${y+52}H${x+22}Z" fill="#fff"/>`,`<path d="M${x+40} ${y+16} ${x+60} ${y+37} ${x+40} ${y+58} ${x+20} ${y+37}Z" fill="#fff"/>`,`<circle cx="${x+40}" cy="${y+37}" r="19" fill="#fff"/>`,`<rect x="${x+22}" y="${y+19}" width="36" height="36" rx="3" fill="#fff"/>`][i]}).join('')+'<rect x="80" y="316" width="140" height="22" rx="11" fill="#1b1e2e"/>';
 
 /* ---------- questions: text <-> list ---------- */
-const EXAMPLE=`איזה צבע יוצא מערבוב של כחול וצהוב?
+const EXAMPLE=`השמש היא כוכב
+א. נכון ✔️
+ב. לא נכון
+
+כמה רגליים יש לעכביש?
+תשובה: 8
+
+איזה צבע יוצא מערבוב של כחול וצהוב?
 א. אדום
 ב. ירוק ✔️
 ג. סגול
@@ -236,14 +250,20 @@ function smartParse(text){
   for(const raw of String(text||'').replace(/\r/g,'').split('\n')){
     let t=raw.replace(/\*\*|__/g,'').replace(/[‎‏‪-‮]/g,'').trim();
     if(!t){blank=true;continue}
+    const im=/^תמונה\s*[:：]\s*([0-9a-fA-F-]{36})\s*$/.exec(t);
+    if(im){if(cur)cur.img=im[1].toLowerCase();blank=false;continue}
+    const an=/^(?:תשובה|ת)\s*[:：=]\s*(.+)$/.exec(t);
+    if(an&&cur&&cur.o.length===0&&cur.a===undefined){const v=an[1].replace(MARKG,' ').trim(),nv=v.replace(/,/g,'');if(/^-?\d+(\.\d+)?$/.test(nv)){cur.t='num';cur.a=Number(nv)}else{cur.t='who';cur.a=v.slice(0,16)}blank=false;continue}
     let mark=false;
     if(/^\*/.test(t)){mark=true;t=t.replace(/^\*+\s*/,'')}
     if(/\*$/.test(t)){mark=true;t=t.replace(/\s*\*+$/,'')}
     if(MARK1.test(t)){mark=true;t=t.replace(MARKG,' ').trim()}
-    const letter=/^([א-ד]|[a-dA-D])\s*[.)\-:]\s*/.exec(t),num=/^(\d{1,3})\s*[.)\-:]\s+/.exec(t),isQ=/[?؟]\s*$/.test(t);
+    const letter=/^([א-ד]|[a-dA-D])\s*[.)\-:]\s*/.exec(t),num=/^(\d{1,3})\s*[.)\-:]\s+/.exec(t);
     let startQ;
     if(!cur)startQ=true;
+    else if(cur.t==='num')startQ=true;
     else if(letter)startQ=false;
+    else if(cur.t==='who')startQ=blank||!!num;
     else if(num&&cur.numAns&&cur.o.length<4)startQ=false;
     else if(cur.o.length>=4)startQ=true;
     else if(cur.o.length>=2&&(num||blank))startQ=true;
@@ -255,17 +275,34 @@ function smartParse(text){
     if(cur.o.length<4){if(mark&&cur.c<0)cur.c=cur.o.length;cur.o.push(a.slice(0,120))}else cur.extra++;
   }
   if(cur)out.push(cur);
-  return out.map(({q,o,c,extra})=>({q,o,c,extra}));
+  return out.map(x=>{const r={t:'mc',q:x.q,o:x.o,c:x.c,extra:x.extra};if(x.img)r.img=x.img;
+    if(x.t==='num'){r.t='num';r.a=x.a;r.o=[];r.c=-1}
+    else if(x.t==='who'){r.t='who';r.a=x.a;r.o=x.o.filter(n=>n.trim()!==x.a).slice(0,3).map(s=>s.slice(0,16));r.c=-1}
+    else if(x.o.length===2&&x.o.some(isYes)&&x.o.some(s=>/^(לא נכון|שקר)[.!]?$/.test(s.trim())))r.t='tf';
+    return r});
 }
-const parse=t=>smartParse(t).filter(q=>q.c>=0&&q.o.length>=2).map(({q,o,c})=>({q,o,c}));
-const toText=qs=>qs.map(q=>[q.q,...q.o.map((o,i)=>'אבגד'[i]+'. '+o+(i===q.c?' ✔️':''))].join('\n')).join('\n\n');
+const isYes=s=>/^(נכון|אמת)[.!]?$/.test(String(s).trim());
+const qOk=q=>q.t==='num'?Number.isFinite(q.a):q.t==='who'?!!q.a:(q.c>=0&&q.o.length>=2);
+const stripQ=({t,q,o,c,a,img})=>{const r={t:t||'mc',q,o,c};if(t==='num'||t==='who')r.a=a;if(img)r.img=img;return r};
+const parse=t=>smartParse(t).filter(qOk).map(stripQ);
+const fmtN=n=>Number(n).toLocaleString('he-IL',{maximumFractionDigits:2});
+const toText=qs=>qs.map(q=>[q.q,...(q.img?['תמונה: '+q.img]:[]),...(q.t==='num'?['תשובה: '+q.a]:q.t==='who'?['תשובה: '+q.a,...(q.o||[]).map((o,i)=>'אבג'[i]+'. '+o)]:q.o.map((o,i)=>'אבגד'[i]+'. '+o+(i===q.c?' ✔️':'')))].join('\n')).join('\n\n');
+const cleanQs=a=>Array.isArray(a)?a.map(q=>{if(!q||typeof q.q!=='string')return null;const t=['mc','tf','num','who'].includes(q.t)?q.t:'mc';const r={t,q:String(q.q).slice(0,300),o:Array.isArray(q.o)?q.o.slice(0,4).map(s=>String(s).slice(0,120)):[],c:Number.isInteger(q.c)?q.c:-1};if(t==='num')r.a=Number(q.a);if(t==='who')r.a=String(q.a||'').slice(0,16);if(typeof q.img==='string'&&/^[0-9a-f-]{36}$/.test(q.img))r.img=q.img;if((t==='mc'||t==='tf')&&!(r.c<r.o.length))return null;return qOk(r)?r:null}).filter(Boolean):[];
 function addMine(code,name){ls('fq.mine',JSON.stringify([{code,name},...lj('fq.mine',[]).filter(x=>x.code!==code)].slice(0,30)))}
-const cleanQs=a=>Array.isArray(a)?a.filter(q=>q&&typeof q.q==='string'&&Array.isArray(q.o)&&q.o.length>=2&&Number.isInteger(q.c)&&q.c>=0&&q.c<q.o.length).map(q=>({q:String(q.q).slice(0,300),o:q.o.slice(0,4).map(s=>String(s).slice(0,120)),c:q.c})):[];
+
+const TFI=['<svg viewBox="0 0 40 40"><path d="M8 21l8 8 16-18" stroke="#fff" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>','<svg viewBox="0 0 40 40"><path d="M10 10l20 20M30 10L10 30" stroke="#fff" stroke-width="6" stroke-linecap="round"/></svg>'];
+const tileCls=(t,o,i)=>t==='tf'?(isYes(o)?'c3':'c0'):'c'+i, tileIco=(t,o,i)=>t==='tf'?TFI[isYes(o)?0:1]:SH[i];
+const IMG={},IMGP={},okId=id=>typeof id==='string'&&/^[0-9a-f-]{36}$/.test(id);
+function getImg(id){if(!okId(id))return Promise.resolve(null);if(IMG[id])return Promise.resolve(IMG[id]);if(!IMGP[id])IMGP[id]=rpc('get_image',{p_id:id}).then(d=>{if(typeof d==='string'&&/^data:image\/(jpeg|png|webp);base64,/.test(d)){IMG[id]=d;return d}delete IMGP[id];return null}).catch(()=>{delete IMGP[id];return null});return IMGP[id]}
+function fillImgs(root){root.querySelectorAll('img[data-img]').forEach(im=>{const id=im.dataset.img;if(IMG[id]){im.src=IMG[id];return}getImg(id).then(d=>{if(d&&im.isConnected)im.src=d})})}
+const imgTag=(id,cls)=>okId(id)?`<img class="${cls}" data-img="${id}" alt="">`:'';
+async function compress(file){const url=URL.createObjectURL(file);try{const im=new Image();await new Promise((r,j)=>{im.onload=r;im.onerror=()=>j(new Error('bad_image'));im.src=url});for(const[mx,qq]of[[1280,.82],[1024,.72],[800,.62],[640,.55]]){const k=Math.min(1,mx/Math.max(im.naturalWidth,im.naturalHeight));const c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.naturalWidth*k));c.height=Math.max(1,Math.round(im.naturalHeight*k));c.getContext('2d').drawImage(im,0,0,c.width,c.height);const d=c.toDataURL('image/jpeg',qq);if(d.length<650000)return d}throw new Error('too_big')}finally{URL.revokeObjectURL(url)}}
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 
 /* ---------- supabase ---------- */
 let sb=null;try{sb=window.supabase.createClient(SB_URL,SB_KEY)}catch(e){sb=null}
 async function rpc(fn,args){if(!sb)throw new Error('offline');const{data,error}=await sb.rpc(fn,args);if(error)throw new Error(error.message||'error');return data}
-const errText=e=>{const m=String(e&&e.message||e);return m.includes('bad_password')?'הסיסמה לא נכונה':m.includes('not_found')?'לא נמצא משחק עם הקוד הזה':m.includes('bad_name')?'צריך לתת שם למשחק':m.includes('too_big')?'יש יותר מדי שאלות':'אין חיבור לשרת. בדקו את האינטרנט ונסו שוב'};
+const errText=e=>{const m=String(e&&e.message||e);return m.includes('bad_password')?'הסיסמה לא נכונה':m.includes('not_found')?'לא נמצא משחק עם הקוד הזה':m.includes('bad_name')?'צריך לתת שם למשחק':m.includes('too_big')?'גדול מדי':m.includes('bad_image')?'קובץ התמונה לא נתמך':m.includes('too_many')?'יש כבר יותר מדי תמונות במשחק':'אין חיבור לשרת. בדקו את האינטרנט ונסו שוב'};
 
 /* Live messaging: the host sends the game state to everyone on one channel;
    each phone sends only to the host (REST broadcast), so traffic stays small with 40 phones. */
@@ -302,36 +339,55 @@ function phones(){if(!room)return[];const s=new Set();for(const p of room.peers(
 function players(){return[...new Set([...phones(),...H.local.map(n=>'L:'+n)])]}
 function rank(){const ids=new Set([...Object.keys(H.sc),...players()]);return[...ids].map(id=>[id,H.sc[id]||0]).sort((a,b)=>b[1]-a[1]||nm(a[0]).localeCompare(nm(b[0])))}
 function save(){ls('fq.H.'+CODE,JSON.stringify(H))}
-function pub(){save();if(!room)return;const q=QS()[H.qi];const g={ph:H.ph,qi:H.qi,n:QS().length,k:H.k,dur:H.dur,end:H.t0+H.dur*1000,name:GAME.name};if(q&&H.ph!=='lobby'){g.q=q.q;g.o=q.o}if(q&&H.ph!=='q'&&H.ph!=='lobby')g.c=q.c;g.sc=rank().slice(0,60).map(([id,s])=>[id,nm(id),s,H.last[id]||0]);room.presence({role:'host',since:H.since,g})}
-function ask(i){H.qi=i;H.ph='q';H.t0=Date.now();H.k=String(H.t0);H.ans={};H.last={};pub();hr()}
+function pub(){save();if(!room)return;const q=QS()[H.qi];const cur=H.cur||{o:[],c:-1};const g={ph:H.ph,qi:H.qi,n:QS().length,k:H.k,dur:H.dur,end:H.t0+H.dur*1000,name:GAME.name};if(q&&H.ph!=='lobby'){g.t=q.t||'mc';g.q=q.q;g.o=cur.o;if(q.img)g.img=q.img}if(q&&H.ph!=='q'&&H.ph!=='lobby'){g.c=cur.c;if(q.t==='num'){g.a=q.a;g.cl=(H.cl||[]).slice(0,10)}}g.sc=rank().slice(0,60).map(([id,s])=>[id,nm(id),s,H.last[id]||0]);room.presence({role:'host',since:H.since,g})}
+function mkOpts(q){if(!q||q.t==='num')return{o:[],c:-1};if(q.t!=='who')return{o:q.o,c:q.c};const a=String(q.a).trim();const pool=shuffle([...new Set(players().map(id=>nm(id).trim()))].filter(n=>n&&n!==a));for(const x of q.o||[]){const n=String(x).trim();if(n&&n!==a&&!pool.includes(n))pool.push(n)}const o=shuffle([a,...pool.slice(0,3)]);if(o.length<2)o.push('אף אחד מאיתנו');return{o,c:o.indexOf(a)}}
+function ask(i){H.qi=i;H.ph='q';H.t0=Date.now();H.k=String(H.t0);H.ans={};H.last={};H.cl=[];H.cur=mkOpts(QS()[i]);const nq=QS()[i+1];if(nq&&nq.img)getImg(nq.img);pub();hr()}
 const boardDue=()=>(H.qi+1)%4===0||H.qi+1>=QS().length;
-function reveal(){if(H.ph!=='q')return;ov(0);boom();const q=QS()[H.qi];H.ph='r';for(const[id,a]of Object.entries(H.ans)){const p=a.c===q.c?500+Math.round(500*Math.max(0,1-a.ms/(H.dur*1000))):0;H.last[id]=p;H.sc[id]=(H.sc[id]||0)+p}for(const id of players())if(!(id in H.sc))H.sc[id]=0;pub();hr()}
-function next(){const n=QS().length;if(H.ph==='lobby'){if(!n)return;H.sc={};ask(0)}else if(H.ph==='q')reveal();else if(H.ph==='r'){if(boardDue()){H.ph='b';pub();hr()}else ask(H.qi+1)}else if(H.ph==='b'){H.qi+1<n?ask(H.qi+1):(H.ph='e',pub(),hr())}else if(H.ph==='e'){H.ph='lobby';H.qi=-1;H.sc={};H.last={};pub();hr()}}
-function collect(){if(H.ph!=='q'||!room)return;const q=QS()[H.qi];let ch=false;const hostMs=Date.now()-H.t0;for(const p of room.peers()){const pr=p.presence;if(!pr||pr.role!=='p'||!pr.a||pr.a.k!==H.k||typeof pr.id!=='string')continue;const c=pr.a.c;if(!(pr.id in H.ans)&&Number.isInteger(c)&&c>=0&&c<q.o.length){const pm=Number(pr.a.ms);H.ans[pr.id]={c,ms:Number.isFinite(pm)?Math.min(hostMs,Math.max(0,pm)):hostMs};ch=true}}if(ch)hr()}
+function reveal(){if(H.ph!=='q')return;ov(0);boom();const q=QS()[H.qi];const cur=H.cur||mkOpts(q);H.ph='r';
+  if(q.t==='num'){const E=Object.entries(H.ans);for(const[,a]of E)a.d=Math.abs(a.v-q.a);const ds=[...new Set(E.map(([,a])=>a.d))].sort((x,y)=>x-y);for(const[id,a]of E){const r=ds.indexOf(a.d);const p=a.d===0?1000:ds.length>1?Math.round(1000-800*r/(ds.length-1)):1000;H.last[id]=p;H.sc[id]=(H.sc[id]||0)+p}H.cl=E.filter(([,a])=>a.d===ds[0]).map(([id])=>id)}
+  else for(const[id,a]of Object.entries(H.ans)){const p=a.c===cur.c?500+Math.round(500*Math.max(0,1-a.ms/(H.dur*1000))):0;H.last[id]=p;H.sc[id]=(H.sc[id]||0)+p}
+  for(const id of players())if(!(id in H.sc))H.sc[id]=0;pub();hr()}
+function next(){const n=QS().length;if(H.ph==='lobby'){if(!n)return;H.sc={};for(const x of QS())if(x.img)getImg(x.img);ask(0)}else if(H.ph==='q')reveal();else if(H.ph==='r'){if(boardDue()){H.ph='b';pub();hr()}else ask(H.qi+1)}else if(H.ph==='b'){H.qi+1<n?ask(H.qi+1):(H.ph='e',pub(),hr())}else if(H.ph==='e'){H.ph='lobby';H.qi=-1;H.sc={};H.last={};pub();hr()}}
+function collect(){if(H.ph!=='q'||!room)return;const q=QS()[H.qi];const cur=H.cur||{o:[]};let ch=false;const hostMs=Date.now()-H.t0;for(const p of room.peers()){const pr=p.presence;if(!pr||pr.role!=='p'||!pr.a||pr.a.k!==H.k||typeof pr.id!=='string'||pr.id in H.ans)continue;const pm=Number(pr.a.ms),ms=Number.isFinite(pm)?Math.min(hostMs,Math.max(0,pm)):hostMs;
+  if(q.t==='num'){const v=Number(pr.a.v);if(Number.isFinite(v)&&Math.abs(v)<1e12){H.ans[pr.id]={v,ms};ch=true}}else{const c=pr.a.c;if(Number.isInteger(c)&&c>=0&&c<cur.o.length){H.ans[pr.id]={c,ms};ch=true}}}if(ch)hr()}
 const ED={open:false,text:null,name:null};
-function renderPv(){const box=$('#pv');if(!box)return;const list=smartParse($('#qt').value);const miss=list.filter(q=>q.c<0||q.o.length<2).length;
-  box.innerHTML=`<p class="pvs">${list.length?`נמצאו ${list.length} שאלות`:'עוד אין שאלות'}${miss?` · <span style="background:rgba(224,49,49,.6);border-radius:8px;padding:2px 8px">ב-${miss} חסרה תשובה נכונה</span>`:''}</p>`+list.map((q,i)=>`<div class="pvc ${q.c<0||q.o.length<2?'miss':''}"><b>${i+1}. ${esc(q.q)}</b><div class="pva">${q.o.map((o,j)=>`<button type="button" class="pvo c${j} ${j===q.c?'on':''}" data-q="${i}" data-a="${j}" aria-pressed="${j===q.c}">${j===q.c?'✓ ':''}${esc(o)}</button>`).join('')}</div>${q.o.length<2?'<span class="small">צריך לפחות 2 תשובות</span>':q.c<0?'<span class="small">לחצו על התשובה הנכונה</span>':''}${q.extra?'<span class="small mute">היו יותר מ-4 תשובות, נשארו 4 הראשונות</span>':''}</div>`).join('');
-  box.querySelectorAll('.pvo').forEach(b=>b.onclick=()=>{const L=smartParse($('#qt').value);const q=L[+b.dataset.q];if(!q)return;q.c=+b.dataset.a;ED.text=toText(L);$('#qt').value=ED.text;renderPv()})}
+function renderPv(){const box=$('#pv');if(!box)return;const list=smartParse($('#qt').value);const miss=list.filter(q=>!qOk(q)).length;
+  const BADGE={mc:'בחירה מ-4',tf:'נכון / לא נכון',num:'ניחוש מספר',who:'מי אמר את זה'};
+  box.innerHTML=`<p class="pvs">${list.length?`נמצאו ${list.length} שאלות`:'עוד אין שאלות'}${miss?` · <span style="background:rgba(224,49,49,.6);border-radius:8px;padding:2px 8px">ב-${miss} חסרה תשובה נכונה</span>`:''}</p>`+list.map((q,i)=>{const bad=!qOk(q);let body;
+    if(q.t==='num')body=`<div class="pvn">התשובה: <b dir="ltr">${esc(fmtN(q.a))}</b> · כל אחד מקליד מספר, ומי שהכי קרוב מקבל הכי הרבה נקודות</div>`;
+    else if(q.t==='who')body=`<div class="pvn">התשובה: <b>${esc(q.a)}</b> · שאר האפשרויות יילקחו מהשמות של המשתתפים${q.o.length?', ואם יחסרו: '+q.o.map(esc).join(', '):''}</div>`;
+    else body=`<div class="pva">${q.o.map((o,j)=>`<button type="button" class="pvo ${tileCls(q.t,o,j)} ${j===q.c?'on':''}" data-q="${i}" data-a="${j}" aria-pressed="${j===q.c}">${j===q.c?'✓ ':''}${esc(o)}</button>`).join('')}</div>`;
+    return `<div class="pvc ${bad?'miss':''}"><div class="pvh"><b>${i+1}. ${esc(q.q)}</b><span class="chip">${BADGE[q.t]}</span></div>${imgTag(q.img,'pvi')}${body}
+    ${bad&&(q.t==='mc'||q.t==='tf')?(q.o.length<2?'<span class="small">צריך לפחות 2 תשובות</span>':'<span class="small">לחצו על התשובה הנכונה</span>'):''}${q.extra?'<span class="small mute">היו יותר מ-4 תשובות, נשארו 4 הראשונות</span>':''}
+    <div class="row">${q.img?`<button type="button" class="btn ghost sm" data-rmimg="${i}">הסרת התמונה</button>`:`<label class="btn ghost sm" style="cursor:pointer">הוספת תמונה<input type="file" accept="image/*" data-addimg="${i}" hidden></label>`}<span class="small" data-imsg="${i}"></span></div></div>`}).join('');
+  const upd=L=>{ED.text=toText(L);$('#qt').value=ED.text;renderPv()};
+  box.querySelectorAll('.pvo').forEach(b=>b.onclick=()=>{const L=smartParse($('#qt').value);const q=L[+b.dataset.q];if(!q)return;q.c=+b.dataset.a;upd(L)});
+  box.querySelectorAll('[data-rmimg]').forEach(b=>b.onclick=()=>{const L=smartParse($('#qt').value);const q=L[+b.dataset.rmimg];if(q){delete q.img;upd(L)}});
+  box.querySelectorAll('[data-addimg]').forEach(inp=>inp.onchange=async()=>{const i=+inp.dataset.addimg,f=inp.files&&inp.files[0],m=box.querySelector(`[data-imsg="${i}"]`);if(!f)return;m.textContent='מכין ומעלה את התמונה…';
+    try{const d=await compress(f);const id=await rpc('admin_add_image',{p_code:CODE,p_pass:PASS,p_data:d});IMG[id]=d;const L=smartParse($('#qt').value);if(L[i]){L[i].img=id;upd(L)}}catch(e){m.textContent=errText(e)}});
+  fillImgs(box)}
 let saveT=null;function saveSettings(){clearTimeout(saveT);saveT=setTimeout(()=>{rpc('admin_save',{p_code:CODE,p_pass:PASS,p_name:GAME.name,p_questions:GAME.qs,p_settings:{dur:H.dur,local:H.local}}).catch(()=>{})},600)}
 function lbHtml(rows,showLast){return `<ol class="lb ${rows.length>8?'two':''}">${rows.map(([id,s],i)=>`<li><span class="n">${i+1}</span><span>${esc(nm(id))}</span>${showLast&&H.last[id]?`<span class="pl" dir="ltr">+${H.last[id]}</span>`:'<span></span>'}<span class="s">${s}</span></li>`).join('')}</ol>`}
 const joinUrl=()=>location.origin+location.pathname+'?g='+CODE;
 function lpHtml(){const pl=players();return pl.length?pl.map(id=>`<span class="chip">${esc(nm(id))}</span>`).join(''):'<span class="mute">עוד אף אחד לא הצטרף</span>'}
 function hr(){
   const el=$('#hs');const qs=QS();const q=qs[H.qi];const pl=players();
-  document.body.className=H.ph==='r'&&q?'rv'+q.c:'';
+  document.body.className='';
+  el.classList.remove('hasimg');
   if(H.ph==='lobby'){
     el.innerHTML=`<h1 class="hq">${esc(GAME.name)}</h1>
     <div class="join"><div id="qr"></div><div><span class="mute">נכנסים מהטלפון עם הקוד</span><b dir="ltr">${CODE}</b><span class="u mute" dir="ltr">${esc(joinUrl())}</span></div></div>
     <div class="plist" id="lp">${lpHtml()}</div>
     <div class="ctl"><label class="chip" style="gap:10px">זמן לשאלה <select id="durS" style="width:auto;min-height:40px">${[10,15,20,30,45,60].map(d=>`<option ${d===H.dur?'selected':''} value="${d}">${d} שניות</option>`).join('')}</select></label>
     <button class="btn" id="go" ${qs.length?'':'disabled'}>מתחילים (${qs.length} שאלות)</button></div>
-    <p class="small mute" style="text-align:center;margin:0">ניקוד: תשובה נכונה מהטלפון שווה 500 עד 1000 נקודות, לפי מהירות. מי שמשחק מול המסך ועונה נכון מקבל 1000. תשובה שגויה שווה 0. טבלת הניקוד המלאה מוצגת כל 4 שאלות.</p>
+    <p class="small mute" style="text-align:center;margin:0">ניקוד: תשובה נכונה מהטלפון שווה 500 עד 1000 נקודות, לפי מהירות. בניחוש מספר, הכי קרוב מקבל 1000 וכל השאר לפי הסדר, עד 200. מי שמשחק מול המסך ועונה נכון מקבל 1000. תשובה שגויה שווה 0. טבלת הניקוד המלאה מוצגת כל 4 שאלות.</p>
     <div class="panel"><b>משתתפים בלי טלפון</b><p class="small mute" style="margin:4px 0 10px">מראים באצבעות את מספר התשובה, 1 עד 4, ואחרי החשיפה המנהל מסמן מי צדק.</p>
     <form class="row" id="locF"><input id="locI" maxlength="16" placeholder="שם המשתתף"><button class="btn ghost">הוספה</button></form>
     <div class="plist" style="justify-content:flex-start;margin-top:10px">${H.local.map((n,i)=>`<button class="chip" data-rm="${i}" style="border:0;cursor:pointer;min-height:40px" aria-label="הסרה">${esc(n)} ✕</button>`).join('')}</div></div>
     <details class="panel" id="edD" ${ED.open?'open':''}><summary>עריכת השאלות ושם המשחק</summary>
     <label class="small">שם המשחק<input id="gnI" maxlength="60"></label>
-    <p class="small mute">אפשר להדביק שאלות בכל צורה, גם ישר מוואטסאפ: עם מספור, עם אותיות א-ד, ועם ✔️ או כוכבית (*) ליד התשובה הנכונה. בין שאלה לשאלה עדיף להשאיר שורה ריקה. בתצוגה שמתחת אפשר ללחוץ על תשובה כדי לסמן שהיא הנכונה.</p>
+    <p class="small mute" style="margin-bottom:4px">אפשר להדביק שאלות בכל צורה, גם ישר מוואטסאפ: עם מספור, עם אותיות א-ד, ועם ✔️ או כוכבית (*) ליד התשובה הנכונה. בין שאלה לשאלה משאירים שורה ריקה. בתצוגה שמתחת אפשר ללחוץ על תשובה כדי לסמן שהיא הנכונה, ולהוסיף תמונה לכל שאלה.</p>
+    <ul class="small mute" style="margin:0 0 6px;padding-inline-start:20px"><li><b>נכון או לא נכון:</b> שתי תשובות, "נכון" ו"לא נכון", עם ✔️ ליד הנכונה.</li><li><b>ניחוש מספר:</b> מתחת לשאלה כותבים שורה כמו "תשובה: 36". מי שהכי קרוב מקבל הכי הרבה נקודות.</li><li><b>מי אמר את זה:</b> מתחת לשאלה כותבים "תשובה: מעיין". שאר האפשרויות יילקחו מהשמות של מי שמשחק.</li></ul>
     <textarea id="qt" dir="rtl" placeholder="מה בירת ישראל?&#10;א. תל אביב&#10;ב. ירושלים ✔️&#10;ג. חיפה"></textarea>
     <div class="pv" id="pv"></div>
     <div class="row"><button class="btn" id="saveQ">שמירת השאלות</button><span id="qmsg" class="small"></span></div></details>
@@ -347,8 +403,8 @@ function hr(){
     el.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{H.local.splice(+b.dataset.rm,1);pub();saveSettings();hr()});
     $('#saveQ').onclick=async()=>{const m=$('#qmsg');const list=smartParse($('#qt').value);const name=($('#gnI').value.trim()||GAME.name).slice(0,60);
       if(!list.length){m.textContent='לא נמצאו שאלות. כל שאלה צריכה לפחות 2 תשובות';return}
-      const bad=list.filter(q=>q.c<0||q.o.length<2).length;if(bad){m.textContent=bad===1?'בשאלה אחת חסרה תשובה נכונה. לחצו עליה בתצוגה':'ב-'+bad+' שאלות חסרה תשובה נכונה. לחצו עליה בתצוגה';return}
-      const qs2=list.map(({q,o,c})=>({q,o,c}));m.textContent='שומר…';
+      const bad=list.filter(q=>!qOk(q)).length;if(bad){m.textContent=bad===1?'בשאלה אחת חסרה תשובה נכונה. לחצו עליה בתצוגה':'ב-'+bad+' שאלות חסרה תשובה נכונה. לחצו עליה בתצוגה';return}
+      const qs2=list.map(stripQ);m.textContent='שומר…';
       try{await rpc('admin_save',{p_code:CODE,p_pass:PASS,p_name:name,p_questions:qs2,p_settings:{dur:H.dur,local:H.local}});GAME.qs=qs2;GAME.name=name;ED.text=null;ED.name=null;$('#gname').textContent=name;addMine(CODE,name);hr();const mm=$('#qmsg');if(mm)mm.textContent='נשמר ✓ '+qs2.length+' שאלות'}catch(e){m.textContent=errText(e)}};
     let delArm=false;$('#delB').onclick=async()=>{const m=$('#delM');if(!delArm){delArm=true;m.textContent='לחצו שוב כדי למחוק לתמיד';setTimeout(()=>{delArm=false;m.textContent=''},4000);return}m.textContent='מוחק…';try{await rpc('admin_delete',{p_code:CODE,p_pass:PASS});ls('fq.pw.'+CODE,null);ls('fq.H.'+CODE,null);ls('fq.role.'+CODE,null);ls('fq.mine',JSON.stringify(lj('fq.mine',[]).filter(x=>x.code!==CODE)));room&&room.presence({role:null,g:null});location.href='./'}catch(e){m.textContent=errText(e)}};
     return;
@@ -358,13 +414,25 @@ function hr(){
   }else if(H.ph==='b'){
     el.innerHTML=`<div class="meta"><span class="chip">אחרי שאלה ${H.qi+1} מתוך ${qs.length}</span></div><h1 class="hq">טבלת הניקוד</h1>${lbHtml(rank(),true)}<div class="ctl"><button class="btn" id="nx">${H.qi+1<qs.length?'לשאלה הבאה':'לתוצאות הסופיות'}</button></div>`;
   }else{
-    const cnt=[0,0,0,0];for(const a of Object.values(H.ans))cnt[a.c]++;const rv=H.ph==='r';const ph=phones();
-    el.innerHTML=`<div class="meta"><span class="chip">שאלה ${H.qi+1} מתוך ${qs.length}</span><span class="chip" id="ansC">ענו ${Object.keys(H.ans).length} מתוך ${ph.length}</span></div>
+    const rv=H.ph==='r';const ph=phones();const cur=H.cur||(H.cur=mkOpts(q));const t=q.t||'mc';
+    document.body.className=rv?(t==='num'?'rv2':t==='tf'?(isYes(cur.o[cur.c])?'rv3':'rv0'):'rv'+cur.c):'';
+    let mid,res='';
+    if(t==='num'){
+      mid=rv?`<div class="numa" dir="ltr">${esc(fmtN(q.a))}</div>`:'<p class="mute" style="text-align:center;font-size:22px;margin:0">כל אחד מקליד מספר בטלפון</p>';
+      if(rv){const E=Object.entries(H.ans).sort((x,y)=>x[1].d-y[1].d);res=`<div class="plist">${E.map(([id,a])=>`<span class="chip ${H.last[id]?'ok':''}">${(H.cl||[]).includes(id)?'⭐ ':''}${esc(nm(id))} · <span dir="ltr">${esc(fmtN(a.v))}</span> · <span dir="ltr">+${H.last[id]||0}</span></span>`).join('')||'<span class="mute">אף אחד לא ניחש</span>'}${ph.filter(id=>!(id in H.ans)).map(id=>`<span class="chip">${esc(nm(id))} (לא ענה)</span>`).join('')}</div>`}
+    }else{
+      const cnt=cur.o.map(()=>0);for(const a of Object.values(H.ans))cnt[a.c]=(cnt[a.c]||0)+1;
+      mid=`<div class="opts ${t==='tf'?'tf':''}">${cur.o.map((o,i)=>`<div class="opt ${tileCls(t,o,i)} ${rv?(i===cur.c?'win':'dim'):''}">${tileIco(t,o,i)}<span>${esc(o)}</span>${rv?`<span class="cnt">${cnt[i]}</span>`:''}</div>`).join('')}</div>`;
+      if(rv)res=`<div class="plist">${ph.map(id=>[id,H.last[id]||0]).sort((x,y)=>y[1]-x[1]).map(([id,p])=>`<span class="chip ${p?'ok':''}">${esc(nm(id))} · <span dir="ltr">${p?'+'+p:'0'}</span>${p||id in H.ans?'':' (לא ענה)'}</span>`).join('')}</div>`;
+    }
+    const loc=rv&&H.local.length?`<div class="plist"><span class="mute" style="align-self:center">${t==='num'?'מי הכי קרוב מול המסך?':'מי צדק מול המסך?'} לחיצה מסמנת</span>${H.local.map(n=>{const id='L:'+n;return `<button class="chip ${H.last[id]?'ok':''}" data-tg="${esc(n)}" style="border:0;cursor:pointer;min-height:44px">${esc(n)}${H.last[id]?' <span dir="ltr">+'+H.last[id]+'</span>':''}</button>`}).join('')}</div>`:'';
+    el.innerHTML=`<div class="meta"><span class="chip">שאלה ${H.qi+1} מתוך ${qs.length}</span><span class="chip">${{mc:'בחירה',tf:'נכון או לא נכון',num:'ניחוש מספר',who:'מי אמר את זה?'}[t]}</span><span class="chip" id="ansC">ענו ${Object.keys(H.ans).length} מתוך ${ph.length}</span></div>
     ${rv?'':'<div class="cd" id="cd"></div>'}
-    <h1 class="hq">${esc(q.q)}</h1>
-    <div class="opts">${q.o.map((o,i)=>`<div class="opt c${i} ${rv?(i===q.c?'win':'dim'):''}">${SH[i]}<span>${esc(o)}</span>${rv?`<span class="cnt">${cnt[i]}</span>`:''}</div>`).join('')}</div>
-    ${rv?`<p class="mute" style="text-align:center;margin:0">הנקודות בשאלה הזאת${boardDue()?'':' · טבלת הניקוד המלאה מוצגת כל 4 שאלות'}</p><div class="plist">${ph.map(id=>[id,H.last[id]||0]).sort((x,y)=>y[1]-x[1]).map(([id,p])=>`<span class="chip ${p?'ok':''}">${esc(nm(id))} · <span dir="ltr">${p?'+'+p:'0'}</span>${p||id in H.ans?'':' (לא ענה)'}</span>`).join('')}</div>${H.local.length?`<div class="plist"><span class="mute" style="align-self:center">מי צדק מול המסך? לחיצה מסמנת</span>${H.local.map(n=>{const id='L:'+n;return `<button class="chip ${H.last[id]?'ok':''}" data-tg="${esc(n)}" style="border:0;cursor:pointer;min-height:44px">${esc(n)}${H.last[id]?' <span dir="ltr">+'+H.last[id]+'</span>':''}</button>`}).join('')}</div>`:''}`:`<div class="plist">${ph.map(id=>`<span class="chip ${id in H.ans?'ok':''}">${esc(nm(id))}</span>`).join('')}</div>`}
+    <h1 class="hq ${q.img?'withimg':''}">${esc(q.q)}</h1>${imgTag(q.img,'qimg')}
+    ${mid}
+    ${rv?`<p class="mute" style="text-align:center;margin:0">הנקודות בשאלה הזאת${boardDue()?'':' · טבלת הניקוד המלאה מוצגת כל 4 שאלות'}</p>${res}${loc}`:`<div class="plist">${ph.map(id=>`<span class="chip ${id in H.ans?'ok':''}">${esc(nm(id))}</span>`).join('')}</div>`}
     <div class="ctl"><button class="btn" id="nx">${rv?(boardDue()?'טבלת הניקוד של כולם':'לשאלה הבאה'):'לחשוף תשובה'}</button></div>`;
+    el.classList.toggle('hasimg',!!q.img);fillImgs(el);
     tick();
   }
   $('#nx').onclick=next;
@@ -385,24 +453,34 @@ document.addEventListener('keydown',e=>{if(mode==='host'&&(e.key===' '||e.key===
 const P={name:ls('fq.name')||'',k:null,pick:null,t:0,sig:''};
 function hostPeer(){if(!room)return null;return room.peers().filter(p=>!p.isMe&&p.presence&&p.presence.role==='host'&&p.presence.g).sort((a,b)=>((+b.presence.since||0)-(+a.presence.since||0))||(b.updatedAt-a.updatedAt))[0]||null}
 function hostNow(){return Date.now()+(room&&room.offset?room.offset():0)}
-function pick(c){if(P.pick!==null||!room)return;const h=hostPeer(),g=h&&h.presence.g;let ms=null;if(g&&typeof g.end==='number')ms=Math.round(hostNow()-(g.end-(+g.dur||15)*1000));P.pick=c;room.presence({role:'p',id:PID,name:P.name,a:{k:P.k,c,ms}});P.sig='';pr()}
+function msNow(g){return g&&typeof g.end==='number'?Math.round(hostNow()-(g.end-(+g.dur||15)*1000)):null}
+function pick(c){if(P.pick!==null||!room)return;const h=hostPeer(),g=h&&h.presence.g;P.pick=c;room.presence({role:'p',id:PID,name:P.name,a:{k:P.k,c,ms:msNow(g)}});P.sig='';pr()}
+function pickNum(v){if(P.pick!==null||!room||!Number.isFinite(v))return;const h=hostPeer(),g=h&&h.presence.g;P.pick=v;room.presence({role:'p',id:PID,name:P.name,a:{k:P.k,v,ms:msNow(g)}});P.sig='';pr()}
 function pr(){
   if(mode!=='play')return;const el=$('#ps');
   if(!room){el.innerHTML=`<h2>אין חיבור לשרת המשחק</h2><p class="mute">בדקו שיש אינטרנט ורעננו את הדף.</p>`;return}
   const h=hostPeer();const g=h&&h.presence.g;
   if(g&&g.ph==='q'&&g.k!==P.k){P.k=g.k;P.pick=null;P.t=Date.now()}
   const sig=JSON.stringify([g,P.pick]);if(sig===P.sig)return;P.sig=sig;
-  const sc=g&&Array.isArray(g.sc)?g.sc:[];const me=sc.findIndex(r=>r[0]===PID);const mr=me>=0?sc[me]:null;
+  const typed=$('#numI')?$('#numI').value:'';
+  const sc=g&&Array.isArray(g.sc)?g.sc:[];const me=sc.findIndex(r=>r[0]===PID);const mr=me>=0?sc[me]:null;const t=g&&['mc','tf','num','who'].includes(g.t)?g.t:'mc';
   const bar=mr&&g.ph!=='lobby'&&g.ph!=='e'?`<div class="meb"><span>${esc(P.name)}</span><span>סה"כ <b>${+mr[2]||0}</b> נק'</span></div>`:'';
   if(!g){el.innerHTML=`<h2>אתם בפנים!</h2><p class="mute">מחכים שהמנהל יפתח את המשחק במסך הגדול…</p>`}
   else if(g.ph==='lobby'){el.innerHTML=`<h2>אתם בפנים, ${esc(P.name)}!</h2><p class="mute">כשהמנהל יתחיל, הכפתורים יופיעו כאן.</p>`}
-  else if(g.ph==='q'){const o=Array.isArray(g.o)?g.o:[];
-    el.innerHTML=bar+`<div class="row" style="justify-content:space-between"><span class="chip">שאלה ${(+g.qi||0)+1}/${+g.n||0}</span><span class="tmr" id="ptl"></span></div><p class="pq">${esc(g.q)}</p>
-    <div class="keys ${P.pick!==null?'locked':''}">${o.map((s,i)=>`<button class="key c${i} ${P.pick===i?'sel':''}" data-c="${i}">${SH[i]}<span>${esc(s)}</span></button>`).join('')}</div>
-    <p class="mute">${P.pick!==null?'התשובה ננעלה! מחכים לשאר…':'לחצו על התשובה'}</p>`;
-    el.querySelectorAll('.key').forEach(b=>b.onclick=()=>pick(+b.dataset.c));ptick()}
-  else if(g.ph==='r'){const mine=P.k===g.k?P.pick:null;const ok=mine!==null&&mine===g.c;const o=Array.isArray(g.o)?g.o:[];
-    el.innerHTML=bar+`<div class="res ${ok?'ok':'no'}"><div class="big">${mine===null?'לא הספקתם':ok?'נכון!':'לא הפעם'}</div><p style="font-size:22px;margin:8px 0 0">${ok&&mr?'<span dir="ltr">+'+(+mr[3]||0)+'</span> נקודות':'0 נקודות'}</p></div><p>התשובה הנכונה: <b>${esc(o[g.c])}</b></p>`}
+  else if(g.ph==='q'){const o=Array.isArray(g.o)?g.o:[];const locked=P.pick!==null;
+    const head=bar+`<div class="row" style="justify-content:space-between"><span class="chip">שאלה ${(+g.qi||0)+1}/${+g.n||0}</span><span class="tmr" id="ptl"></span></div><p class="pq">${esc(g.q)}</p>${imgTag(g.img,'pimg')}`;
+    if(t==='num'){el.innerHTML=head+`<form class="numf" id="numF"><input id="numI" type="text" inputmode="decimal" dir="ltr" autocomplete="off" placeholder="המספר שלכם" ${locked?'disabled':''}><button class="btn" ${locked?'disabled':''}>שליחה</button></form><p class="err" id="numE" hidden></p>
+      <p class="mute">${locked?'הניחוש ננעל! מחכים לשאר…':'מקלידים מספר ושולחים. מי שהכי קרוב מנצח'}</p>`;
+      const inp=$('#numI');inp.value=locked?fmtN(P.pick):typed;$('#numF').onsubmit=e=>{e.preventDefault();const v=Number(String(inp.value).replace(/[,\s]/g,''));if(!Number.isFinite(v)||inp.value.trim()===''){const m=$('#numE');m.textContent='צריך להקליד מספר';m.hidden=false;return}pickNum(v)};if(!locked)inp.focus()}
+    else{el.innerHTML=head+`<div class="keys ${t==='tf'?'tf':''} ${locked?'locked':''}">${o.map((s,i)=>`<button class="key ${tileCls(t,s,i)} ${P.pick===i?'sel':''}" data-c="${i}">${tileIco(t,s,i)}<span>${esc(s)}</span></button>`).join('')}</div>
+      <p class="mute">${locked?'התשובה ננעלה! מחכים לשאר…':'לחצו על התשובה'}</p>`;
+      el.querySelectorAll('.key').forEach(b=>b.onclick=()=>pick(+b.dataset.c))}
+    fillImgs(el);ptick()}
+  else if(g.ph==='r'){const mine=P.k===g.k?P.pick:null;const pts=mr?(+mr[3]||0):0;const o=Array.isArray(g.o)?g.o:[];
+    if(t==='num'){const best=Array.isArray(g.cl)&&g.cl.includes(PID);
+      el.innerHTML=bar+`<div class="res ${pts?'ok':'no'}"><div class="big">${mine===null?'לא הספקתם':best?'הכי קרובים! ⭐':'הניחוש שלכם: <span dir="ltr">'+esc(fmtN(mine))+'</span>'}</div><p style="font-size:22px;margin:8px 0 0"><span dir="ltr">+${pts}</span> נקודות</p></div><p>התשובה: <b dir="ltr">${esc(fmtN(g.a))}</b></p>`}
+    else{const ok=mine!==null&&mine===g.c;
+      el.innerHTML=bar+`<div class="res ${ok?'ok':'no'}"><div class="big">${mine===null?'לא הספקתם':ok?'נכון!':'לא הפעם'}</div><p style="font-size:22px;margin:8px 0 0">${ok?'<span dir="ltr">+'+pts+'</span> נקודות':'0 נקודות'}</p></div><p>התשובה הנכונה: <b>${esc(o[g.c])}</b></p>`}}
   else if(g.ph==='b'){el.innerHTML=`<h2>${mr?'אתם במקום '+(me+1)+' מתוך '+sc.length:'טבלת הניקוד'}</h2>${mr?`<p class="big" style="font-size:44px;color:var(--gold)">${+mr[2]||0}</p><p class="mute">נקודות</p>`:''}<p class="mute">הסתכלו על המסך הגדול</p>`}
   else if(g.ph==='e'){el.innerHTML=`<h2>${me===0?'ניצחתם! 🏆':mr?'סיימתם במקום '+(me+1):'המשחק נגמר'}</h2>${mr?`<p class="big" style="font-size:44px;color:var(--gold)">${+mr[2]||0}</p>`:''}<p class="mute">תודה ששיחקתם!</p>`}
 }
@@ -426,7 +504,7 @@ $('#mineL').addEventListener('click',e=>{const b=e.target.closest('[data-act]');
 $('#mineL').addEventListener('submit',e=>{e.preventDefault();const f=e.target.closest('.gpw');if(!f)return;const el=f.closest('.gi');const pw=f.querySelector('input').value;f.hidden=true;mineRun(el,f.dataset.act,pw)});
 
 /* ---------- pages ---------- */
-function enterHost(){ls('fq.role.'+CODE,'h');const s=lj('fq.H.'+CODE,null);if(s&&typeof s==='object'){for(const k of ['ph','qi','k','t0','sc','last','ans','names'])if(k in s)H[k]=s[k]}
+function enterHost(){ls('fq.role.'+CODE,'h');const s=lj('fq.H.'+CODE,null);if(s&&typeof s==='object'){for(const k of ['ph','qi','k','t0','sc','last','ans','names','cur','cl'])if(k in s)H[k]=s[k]}
   H.dur=+(GAME.settings&&GAME.settings.dur)||H.dur;H.local=Array.isArray(GAME.settings&&GAME.settings.local)?GAME.settings.local.map(String).slice(0,40):[];for(const n of H.local)H.names['L:'+n]=n;
   if(H.qi>=QS().length){H.ph='lobby';H.qi=-1}
   H.since=Date.now();$('#gname').textContent=GAME.name;$('#gname').hidden=false;room&&room.presence({role:'host',name:null,a:null,id:null});show('host');hr();pub();setConn()}
